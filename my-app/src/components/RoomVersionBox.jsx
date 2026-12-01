@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Layers, Check, Plus, Trash2, ChevronDown, ChevronUp, MessageSquare, Clock, Film } from 'lucide-react';
+import { Check, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import { parseVideoData } from '../utils/versionHelper';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -91,7 +91,6 @@ export const RoomVersionBox = ({
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-x-auto scrollbar-none py-0.5">
         {/* Badge Indicator */}
         <div className="flex items-center gap-1.5 px-2.5 py-1 bg-zinc-900 border border-white/[0.08] text-zinc-300 rounded-lg shrink-0">
-          <Layers size={13} className="text-zinc-400" />
           <span className="font-medium tracking-wide text-[11px] uppercase">
             Versions
           </span>
@@ -140,11 +139,10 @@ export const RoomVersionBox = ({
           <button
             type="button"
             onClick={() => onOpenAddVersion('drive')}
-            className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-zinc-200 text-zinc-900 text-[11px] font-semibold rounded-lg transition-colors shadow-sm cursor-pointer"
+            className="px-2.5 py-1 bg-white hover:bg-zinc-200 text-zinc-900 text-[11px] font-semibold rounded-lg transition-colors shadow-sm cursor-pointer"
             title="Upload or link a new video version"
           >
-            <Plus size={12} className="stroke-[2.5]" />
-            <span className="hidden sm:inline">Add Version</span>
+            + <span className="hidden sm:inline">Add Version</span>
           </button>
         )}
 
@@ -166,12 +164,9 @@ export const RoomVersionBox = ({
         <div className="absolute top-full left-2 sm:left-6 mt-1.5 w-[calc(100vw-16px)] max-w-sm sm:max-w-md bg-[#141417]/98 backdrop-blur-xl border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Header */}
           <div className="px-3.5 py-2.5 bg-zinc-950/60 border-b border-white/[0.06] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Layers size={14} className="text-zinc-400" />
-              <span className="text-xs font-semibold text-white tracking-wide">
-                Room Video Versions
-              </span>
-            </div>
+            <span className="text-xs font-semibold text-white tracking-wide">
+              Room Video Versions
+            </span>
             <span className="text-[10px] text-zinc-500 font-mono">
               {versions.length} available
             </span>
@@ -207,7 +202,7 @@ export const RoomVersionBox = ({
                             className="w-4 h-4 object-contain"
                           />
                         ) : (
-                          <Film size={14} className="text-zinc-400" />
+                          <span className="text-[9px] font-mono text-zinc-400">VID</span>
                         )}
                       </div>
 
@@ -226,16 +221,14 @@ export const RoomVersionBox = ({
                         <div className="flex items-center gap-2 text-[10px] text-zinc-500 mt-0.5 font-mono">
                           <span>{platformInfo.label}</span>
                           <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <Clock size={10} />
+                          <span>
                             {ver.created_at ? dayjs(ver.created_at).fromNow() : 'Original'}
                           </span>
                           {commentsCount > 0 && (
                             <>
                               <span>•</span>
-                              <span className="flex items-center gap-0.5 text-zinc-300">
-                                <MessageSquare size={10} />
-                                {commentsCount}
+                              <span className="text-zinc-300">
+                                {commentsCount} notes
                               </span>
                             </>
                           )}

@@ -3,7 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import ProjectHeader from '../components/ProjectHeader';
 import ReviewPlayer from '../components/ReviewPlayer';
 import { supabase } from '../supabaseClient';
-import { Video } from 'lucide-react';
 import { parseVideoData, getActiveVideoUrl } from '../utils/versionHelper';
 
 export default function ClientRoom() {
@@ -74,9 +73,6 @@ export default function ClientRoom() {
     return (
       <div className="min-h-screen bg-[#09090b] flex flex-col font-sans text-white items-center justify-center p-4">
         <div className="bg-[#141417] border border-white/[0.08] rounded-2xl p-8 shadow-2xl max-w-md w-full">
-          <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-white/[0.08] flex items-center justify-center mb-5 mx-auto text-zinc-200">
-            <Video className="w-6 h-6 text-purple-400" />
-          </div>
           <h2 className="text-xl font-bold mb-2 text-center text-white">Join Review Session</h2>
           <p className="text-zinc-400 text-xs mb-6 text-center leading-relaxed">
             You've been invited to review <span className="text-zinc-200 font-semibold">{roomData?.title || 'a video session'}</span>. Enter your name to start leaving feedback.
@@ -131,9 +127,6 @@ export default function ClientRoom() {
         ) : (
           <div className="flex-1 flex items-center justify-center p-6 bg-[#09090b]">
             <div className="w-full max-w-xl bg-[#141417] border border-white/[0.08] rounded-2xl p-8 shadow-2xl flex flex-col items-center text-center">
-              <div className="w-14 h-14 bg-zinc-900 border border-white/[0.08] text-purple-400 rounded-xl flex items-center justify-center mb-5">
-                <Video className="w-6 h-6" />
-              </div>
               <h2 className="text-xl font-bold mb-2 text-white">Waiting for host...</h2>
               <p className="text-zinc-400 text-xs max-w-sm">The host hasn't added a video to this review session yet.</p>
             </div>

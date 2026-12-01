@@ -1,38 +1,31 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { HardDrive, MessageSquare, History, Users, FileText, Library, PlayCircle, CheckCircle2, Link } from 'lucide-react';
 import Video from '../components/Video';
 import RadialStats from '../components/RadialStats';
 import { FeedbackForm } from '../components/FeedbackForm';
 const features = [
   {
-    icon: <img src="/drive_mono_chrome.png" alt="Google Drive" className="w-8 h-8 object-contain" />,
     title: 'Google Drive Native',
     description: 'Syncs with your cloud, zero extra uploading.'
   },
   {
-    icon: <MessageSquare className="w-6 h-6 text-zinc-300" />,
     title: 'Timeline Comments',
     description: 'Clients leave frame-accurate feedback.'
   },
   {
-    icon: <History className="w-6 h-6 text-zinc-300" />,
     title: 'Version Control',
     description: 'Compare versions and iterate quickly.'
   },
   {
-    icon: <Users className="w-6 h-6 text-zinc-300" />,
     title: 'Client Portal',
     description: 'Professional links with custom branding.'
   },
   {
-    icon: <FileText className="w-6 h-6 text-zinc-300" />,
     title: 'Invoice Generator',
     description: 'Get paid faster with integrated billing.'
   },
   {
-    icon: <Library className="w-6 h-6 text-zinc-300" />,
     title: 'Asset Library',
     description: 'Manage all project files in one secure place.'
   }
@@ -392,7 +385,7 @@ export default function Landing() {
               <ul className="space-y-4 mb-8">
                 {['Timeline video reviews', 'Google Drive integration', 'Client review links', 'Frame-accurate comments', 'Client approval', 'No credit card required'].map((feature, i) => (
                   <li key={i} className="flex items-center gap-3 text-zinc-300">
-                    <CheckCircle2 className="w-5 h-5 text-white" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
                     {feature}
                   </li>
                 ))}

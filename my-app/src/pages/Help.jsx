@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ArrowLeft, Video, MessageSquare, Users, Folder, Search, 
-  ChevronDown, CheckCircle2, Sparkles, Clock, Layers
-} from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 export default function Help() {
   const navigate = useNavigate();
@@ -32,7 +29,6 @@ export default function Help() {
     {
       id: 'video-review',
       title: 'Video Review & Frame Timestamping',
-      icon: Video,
       category: 'Core Feature',
       summary: 'Precision video player with frame-by-frame navigation and direct timestamp comments.',
       details: [
@@ -45,7 +41,6 @@ export default function Help() {
     {
       id: 'timestamp-comments',
       title: 'Time-stamped Comments & Feedback',
-      icon: MessageSquare,
       category: 'Collaboration',
       summary: 'Leave feedback tied to exact moments in the video for crystal-clear communication.',
       details: [
@@ -58,7 +53,6 @@ export default function Help() {
     {
       id: 'client-collaboration',
       title: 'Client Review Rooms & Guest Links',
-      icon: Users,
       category: 'Sharing',
       summary: 'Share custom client review links allowing clients to give feedback without signing up.',
       details: [
@@ -71,7 +65,6 @@ export default function Help() {
     {
       id: 'live-chat',
       title: 'Live Chat & Project Messaging',
-      icon: Clock,
       category: 'Communication',
       summary: 'Separate general discussion chat alongside timestamped video comments.',
       details: [
@@ -83,7 +76,6 @@ export default function Help() {
     {
       id: 'room-management',
       title: 'Room Management & Asset Tracking',
-      icon: Layers,
       category: 'Organization',
       summary: 'Organize your video projects, track review status, and manage versions.',
       details: [
@@ -95,7 +87,6 @@ export default function Help() {
     {
       id: 'workspace-organization',
       title: 'Folders, Search & Workspace Customization',
-      icon: Folder,
       category: 'Workflow',
       summary: 'Keep your dashboard clean with custom folders, instant search, and customizable views.',
       details: [
@@ -115,11 +106,10 @@ export default function Help() {
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <button 
               onClick={() => navigate('/dashboard')}
-              className="p-2 px-2.5 sm:px-3 rounded-lg bg-[#141417] hover:bg-[#1c1c21] text-zinc-300 hover:text-white transition-colors border border-white/[0.08] flex items-center gap-1.5 text-xs font-medium cursor-pointer shrink-0"
+              className="p-2 px-2.5 sm:px-3 rounded-lg bg-[#141417] hover:bg-[#1c1c21] text-zinc-300 hover:text-white transition-colors border border-white/[0.08] text-xs font-medium cursor-pointer shrink-0"
               title="Back to Dashboard"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Back to Dashboard</span>
+              ← <span className="hidden sm:inline">Back to Dashboard</span>
             </button>
             <div className="h-5 w-px bg-white/[0.08] hidden sm:block"></div>
             <div className="flex items-center gap-2 min-w-0">
@@ -158,7 +148,6 @@ export default function Help() {
         {/* Feature Accordion Tabs */}
         <div className="space-y-3">
           {features.map((feature, idx) => {
-            const IconComponent = feature.icon;
             const isOpen = !!openTabs[idx];
 
             return (

@@ -11,7 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useDriveStreamUrl } from '../hooks/useDriveStreamUrl';
 import { extractDrawingFromText, extractRangeFromText } from '../utils/drawingHelper';
 import { parseVideoData } from '../utils/versionHelper';
-import { Pencil, Eye, X, AlertTriangle, ExternalLink, RefreshCw, Play } from 'lucide-react';
+import { X } from 'lucide-react';
 
 const formatTime = (seconds) => {
   if (!seconds || seconds === -1 || isNaN(seconds)) return '00:00:00:00';
@@ -723,21 +723,17 @@ export const ReviewPlayer = ({
                     {/* Google Drive / Streaming Error Recovery Overlay */}
                     {streamError && (
                       <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/95 backdrop-blur-md p-6 text-center animate-in fade-in duration-300">
-                        <div className="w-14 h-14 rounded-full bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-3 text-purple-400">
-                          <AlertTriangle className="w-7 h-7" />
-                        </div>
                         <h3 className="text-lg font-bold text-white mb-2">Google Drive Stream Unavailable</h3>
                         <p className="text-xs sm:text-sm text-zinc-300 max-w-md mb-6 leading-relaxed">
-                          Google Drive restricted automated streaming for this video. This happens when large files (&gt;100MB) hit Google's temporary download quota or virus scan gate.
+                          Google Drive restricted automated streaming for this video. This happens when large files (&gt;100MB) hit Google&apos;s temporary download quota or virus scan gate.
                         </p>
                         <div className="flex flex-wrap items-center justify-center gap-3">
                           <a
                             href={streamError.url || `https://drive.google.com/file/d/${streamError.fileId}/view`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold text-xs sm:text-sm rounded-none shadow-sm transition-all"
+                            className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold text-xs sm:text-sm rounded-none shadow-sm transition-all"
                           >
-                            <ExternalLink className="w-4 h-4" />
                             Open in Google Drive
                           </a>
                           <button
@@ -753,9 +749,8 @@ export const ReviewPlayer = ({
                                 raw.play().catch(() => {});
                               }
                             }}
-                            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-xs sm:text-sm rounded-none border border-white/10 transition-all"
+                            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-xs sm:text-sm rounded-none border border-white/10 transition-all cursor-pointer"
                           >
-                            <RefreshCw className="w-4 h-4" />
                             Retry Playback
                           </button>
                         </div>
@@ -803,7 +798,6 @@ export const ReviewPlayer = ({
                       <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3 py-1.5 bg-black/80 backdrop-blur-xl border border-white/20 rounded-full shadow-2xl animate-in fade-in duration-200">
                         <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
                         <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                          <Pencil className="w-3 h-3 text-white" />
                           <span>Annotation by {activeCommentObj?.author_name || activeCommentObj?.author || 'User'}</span>
                           {isRangeComment && (
                             <span className="text-[10px] font-mono text-white bg-white/10 px-1.5 py-0.2 rounded border border-white/20">

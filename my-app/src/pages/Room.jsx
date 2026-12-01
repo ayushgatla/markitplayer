@@ -4,7 +4,7 @@ import ProjectHeader from '../components/ProjectHeader';
 import ReviewPlayer from '../components/ReviewPlayer';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
-import { Link, Video, Plus, Layers, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   parseVideoData,
   getActiveVideoUrl,
@@ -303,15 +303,12 @@ export default function Room() {
               <p className="text-zinc-400 text-xs mb-8 max-w-md">Paste a Google Drive or YouTube link to start reviewing and collaborating with frame accuracy.</p>
               
               <form onSubmit={handleSaveVideoUrl} className="w-full relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Link className="h-4 w-4 text-zinc-500" />
-                </div>
                 <input
                   type="url"
                   placeholder="https://drive.google.com/file/d/..."
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
-                  className="w-full bg-zinc-950 border border-white/[0.1] text-white rounded-xl pl-10 pr-28 py-3 text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors"
+                  className="w-full bg-zinc-950 border border-white/[0.1] text-white rounded-xl pl-4 pr-28 py-3 text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors"
                   required
                 />
                 <button

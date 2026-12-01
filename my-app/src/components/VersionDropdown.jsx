@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Check, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Check, Trash2 } from 'lucide-react';
 import { parseVideoData } from '../utils/versionHelper';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -133,10 +133,9 @@ export const VersionDropdown = ({
                   setIsOpen(false);
                   onOpenAddVersion('drive');
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/[0.06] rounded-lg transition-colors font-medium cursor-pointer"
+                className="w-full flex items-center justify-center px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/[0.06] rounded-lg transition-colors font-medium cursor-pointer"
               >
-                <Plus size={13} className="text-zinc-400" />
-                <span>Add new version</span>
+                <span>+ Add new version</span>
               </button>
             </div>
           )}

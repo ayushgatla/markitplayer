@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Send, Globe, Check, MoreHorizontal, CheckCircle, Search, Menu, ListFilter, Trash2, Image as ImageIcon, X, Loader2, Pencil, Clock, Plus, Minus, RotateCcw } from 'lucide-react';
+import { Send, Check, MoreHorizontal, CheckCircle, Search, ListFilter, Trash2, Image as ImageIcon, X, Loader2, Pencil, Plus, Minus } from 'lucide-react';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { supabase } from '../supabaseClient';
@@ -414,11 +414,10 @@ export const CommentSidebar = ({
                         <div className="flex items-center gap-1.5 text-zinc-500">
                           {hasDrawing && (
                             <span 
-                              className="text-[10px] font-medium text-purple-300 bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded-md flex items-center gap-1 shadow-sm"
+                              className="text-[10px] font-medium text-purple-300 bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded-md shadow-sm"
                               title={`${comment.drawingData.strokes.length} drawing annotations`}
                             >
-                              <Pencil className="w-2.5 h-2.5 text-purple-300" />
-                              <span>Drawing</span>
+                              Drawing
                             </span>
                           )}
                           {comment.version && (
@@ -427,7 +426,6 @@ export const CommentSidebar = ({
                             </span>
                           )}
                           <span className="text-[11px] font-mono">#{index + 1}</span>
-                          <Globe className="w-3 h-3 text-zinc-400" />
                         </div>
                       )}
                     </div>
@@ -769,9 +767,6 @@ export const CommentSidebar = ({
           {activeTab === 'comments' && attachedDrawing && attachedDrawing.length > 0 && (
             <div className="flex items-center justify-between bg-purple-500/10 border border-purple-500/20 text-purple-200 px-3 py-1.5 rounded-lg text-xs mb-1 animate-in fade-in duration-200">
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-md bg-purple-500/20 flex items-center justify-center">
-                  <Pencil className="w-3 h-3 text-purple-300" />
-                </div>
                 <span className="font-medium text-purple-200">
                   Drawing attached ({attachedDrawing.length} {attachedDrawing.length === 1 ? 'shape' : 'shapes'})
                   {isRangeMode ? ' • spans entire range' : ''}

@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Plus, Video, Clock, Users, ArrowRight, LogOut, Trash2, Home, 
-  Search, Bell, Settings, HelpCircle, Folder, LayoutGrid, MonitorPlay, 
-  Image as ImageIcon, Music, CheckCircle, ListFilter, MessageSquare, 
-  ChevronDown, Check, XCircle, MoreVertical, Edit2, Menu, X, Shield, 
-  Pencil, RefreshCw, BarChart3, TrendingUp, Sparkles, Film, ArrowUpRight, 
-  Layers, ExternalLink, Activity, Filter, ChevronRight, User as UserIcon,
-  ArrowLeft, Copy, CheckCheck, Play, Share2, ChevronUp, MessageCircle
+  Plus, LogOut, Trash2, Home, 
+  Search, Bell, HelpCircle, 
+  ChevronDown, Check, MoreVertical, Menu, X, Shield, 
+  RefreshCw
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
@@ -22,22 +19,7 @@ import {
   syncAdminEmailsWithDatabase,
   normalizeEmail
 } from '../utils/adminHelper';
-import {
-  Icons8Home,
-  Icons8Layers,
-  Icons8Comments,
-  Icons8Analytics,
-  Icons8Shield,
-  Icons8LogOut,
-  Icons8ArrowLeft,
-  Icons8Sparkles,
-  Icons8Plus,
-  Icons8Grid,
-  Icons8CheckCircle,
-  Icons8Film,
-  Icons8ArrowUpRight,
-  Icons8Clock
-} from '../components/Icons8';
+import { WhatsNewSection } from '../components/WhatsNewSection';
 
 dayjs.extend(relativeTime);
 
@@ -101,7 +83,7 @@ const TableThumbnail = ({ rawVideoUrl }) => {
       ) : fallback ? (
         <img src={fallback} alt="" className="w-4 h-4 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
       ) : (
-        <Film className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 transition-colors" />
+        <span className="text-[9px] font-mono text-zinc-500">VID</span>
       )}
     </div>
   );
@@ -113,6 +95,7 @@ export default function Dashboard() {
 
   // Mode: 'workspace' (exact classic dashboard structure) | 'profile_dashboard' (shown when clicking profile button)
   const [currentMode, setCurrentMode] = useState('workspace');
+  const [workspaceTab, setWorkspaceTab] = useState('rooms'); // 'rooms' | 'whats-new'
   const [profileActiveSubTab, setProfileActiveSubTab] = useState('overview');
 
   const [rooms, setRooms] = useState([]);
@@ -670,8 +653,7 @@ export default function Dashboard() {
                 onClick={() => setCurrentMode('workspace')}
                 className="flex items-center gap-2 text-xs font-medium text-zinc-300 hover:text-white bg-[#141417] hover:bg-[#1c1c21] px-2.5 py-1.5 rounded-lg border border-white/[0.08] transition-colors cursor-pointer"
               >
-                <Icons8ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Rooms</span>
+                <span>← Back to Rooms</span>
               </button>
             </div>
 
@@ -711,10 +693,7 @@ export default function Dashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Icons8Home className="w-4 h-4 text-purple-400" />
-                  <span>Overview</span>
-                </div>
+                <span>Overview</span>
               </button>
 
               <button
@@ -725,10 +704,7 @@ export default function Dashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Icons8Layers className="w-4 h-4 text-purple-400" />
-                  <span>Projects & Sessions</span>
-                </div>
+                <span>Projects & Sessions</span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.06] text-zinc-300">
                   {stats.totalProjects}
                 </span>
@@ -742,10 +718,7 @@ export default function Dashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Icons8Comments className="w-4 h-4 text-purple-400" />
-                  <span>Client Feedback</span>
-                </div>
+                <span>Client Feedback</span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.06] text-zinc-300">
                   {notifications.length}
                 </span>
@@ -759,12 +732,23 @@ export default function Dashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Icons8Analytics className="w-4 h-4 text-purple-400" />
-                  <span>Project Analytics</span>
-                </div>
+                <span>Project Analytics</span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20">
                   {stats.approvalRate}%
+                </span>
+              </button>
+
+              <button
+                onClick={() => setProfileActiveSubTab('whats-new')}
+                className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer ${
+                  profileActiveSubTab === 'whats-new'
+                    ? 'bg-purple-500/10 text-white border-l-2 border-purple-500'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                }`}
+              >
+                <span>What&apos;s New</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                  v2.4
                 </span>
               </button>
             </div>
@@ -776,19 +760,15 @@ export default function Dashboard() {
                   onClick={() => navigate('/admin')}
                   className="w-full py-1.5 px-3 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 text-purple-300 hover:text-white text-xs font-medium rounded-lg flex items-center justify-between transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <Icons8Shield className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Admin Console</span>
-                  </div>
-                  <Icons8ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>Admin Console</span>
+                  <span className="font-mono text-[11px]">↗</span>
                 </button>
               )}
 
               <button 
                 onClick={handleLogout}
-                className="w-full py-1.5 px-3 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 text-purple-300 text-xs font-medium rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-1.5 px-3 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 text-purple-300 text-xs font-medium rounded-lg flex items-center justify-center transition-colors cursor-pointer"
               >
-                <Icons8LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
               </button>
             </div>
@@ -805,8 +785,7 @@ export default function Dashboard() {
                 {/* Header Banner */}
                 <div className="relative overflow-hidden bg-[#0e0e11] border border-white/[0.08] p-6 md:p-8 rounded-2xl shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                   <div className="space-y-2 max-w-xl z-10">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
-                      <Icons8Sparkles className="w-3 h-3 text-purple-400" />
+                    <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
                       <span>Profile & Workspace Stats</span>
                     </div>
                     <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
@@ -820,17 +799,15 @@ export default function Dashboard() {
                   <div className="flex flex-wrap items-center gap-3 z-10">
                     <button 
                       onClick={handleCreateRoom}
-                      className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+                      className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer"
                     >
-                      <Icons8Plus className="w-4 h-4 text-zinc-950 font-bold" />
-                      <span>Create Session +</span>
+                      Create Session +
                     </button>
                     <button 
                       onClick={() => setCurrentMode('workspace')}
-                      className="bg-[#141417] hover:bg-[#1c1c21] text-zinc-200 font-medium text-xs px-4 py-2.5 rounded-lg border border-white/[0.08] flex items-center gap-2 transition-all cursor-pointer"
+                      className="bg-[#141417] hover:bg-[#1c1c21] text-zinc-200 font-medium text-xs px-4 py-2.5 rounded-lg border border-white/[0.08] transition-all cursor-pointer"
                     >
-                      <Icons8Grid className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Open Rooms Workspace</span>
+                      Open Rooms Workspace
                     </button>
                   </div>
                 </div>
@@ -841,10 +818,7 @@ export default function Dashboard() {
                     onClick={() => setProfileActiveSubTab('projects')}
                     className="bg-[#0e0e11] hover:bg-[#141417] border border-white/[0.08] hover:border-white/[0.16] p-5 rounded-xl shadow-sm flex flex-col justify-between transition-all cursor-pointer group"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Total Projects</span>
-                      <Icons8Layers className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400" />
-                    </div>
+                    <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Total Projects</span>
                     <span className="text-2xl font-bold text-white font-mono mt-3">{stats.totalProjects}</span>
                     <span className="text-[10px] text-zinc-500 font-mono mt-2 pt-2 border-t border-white/[0.06]">{customFolders.length + 1} Folders</span>
                   </div>
@@ -853,10 +827,7 @@ export default function Dashboard() {
                     onClick={() => setProfileActiveSubTab('reviews')}
                     className="bg-[#0e0e11] hover:bg-[#141417] border border-white/[0.08] hover:border-white/[0.16] p-5 rounded-xl shadow-sm flex flex-col justify-between transition-all cursor-pointer group"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Client Feedback</span>
-                      <Icons8Comments className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400" />
-                    </div>
+                    <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Client Feedback</span>
                     <span className="text-2xl font-bold text-white font-mono mt-3">{stats.totalFeedback}</span>
                     <span className="text-[10px] text-purple-300 font-mono mt-2 pt-2 border-t border-white/[0.06]">{stats.drawingsCount} Drawings</span>
                   </div>
@@ -865,10 +836,7 @@ export default function Dashboard() {
                     onClick={() => setProfileActiveSubTab('analytics')}
                     className="bg-[#0e0e11] hover:bg-[#141417] border border-white/[0.08] hover:border-white/[0.16] p-5 rounded-xl shadow-sm flex flex-col justify-between transition-all cursor-pointer group"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Approval Rate</span>
-                      <Icons8CheckCircle className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400" />
-                    </div>
+                    <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Approval Rate</span>
                     <span className="text-2xl font-bold text-purple-400 font-mono mt-3">{stats.approvalRate}%</span>
                     <span className="text-[10px] text-purple-300 font-mono mt-2 pt-2 border-t border-white/[0.06]">{stats.approvedRooms} Approved</span>
                   </div>
@@ -877,10 +845,7 @@ export default function Dashboard() {
                     onClick={() => setProfileActiveSubTab('projects')}
                     className="bg-[#0e0e11] hover:bg-[#141417] border border-white/[0.08] hover:border-white/[0.16] p-5 rounded-xl shadow-sm flex flex-col justify-between transition-all cursor-pointer group"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Total Versions</span>
-                      <Icons8Film className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400" />
-                    </div>
+                    <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider group-hover:text-purple-300">Total Versions</span>
                     <span className="text-2xl font-bold text-purple-300 font-mono mt-3">{stats.totalVersions}</span>
                     <span className="text-[10px] text-zinc-500 font-mono mt-2 pt-2 border-t border-white/[0.06]">{stats.totalProjects > 0 ? (stats.totalVersions / stats.totalProjects).toFixed(1) : '1.0'}x avg</span>
                   </div>
@@ -889,9 +854,8 @@ export default function Dashboard() {
                 {/* Analytics & Reviews Dual Column */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-2 bg-[#0e0e11] border border-white/[0.08] p-5 md:p-6 rounded-xl shadow-sm space-y-4">
-                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                      <Icons8Analytics className="w-4 h-4 text-purple-400" />
-                      <span>Project Velocity & Reviews</span>
+                    <h2 className="text-sm font-semibold text-white">
+                      Project Velocity & Reviews
                     </h2>
                     <div className="h-48 flex items-end justify-between gap-3 pt-4">
                       {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map((month, idx) => (
@@ -907,9 +871,8 @@ export default function Dashboard() {
                   </div>
 
                   <div className="bg-[#0e0e11] border border-white/[0.08] p-5 md:p-6 rounded-xl shadow-sm space-y-4">
-                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                      <Icons8CheckCircle className="w-4 h-4 text-purple-400" />
-                      <span>Status Breakdown</span>
+                    <h2 className="text-sm font-semibold text-white">
+                      Status Breakdown
                     </h2>
                     <div className="space-y-3 pt-2">
                       <div className="flex justify-between text-xs">
@@ -933,16 +896,14 @@ export default function Dashboard() {
                   {/* Recent Review Sessions Preview */}
                   <div className="bg-[#0e0e11] border border-white/[0.08] p-5 rounded-xl shadow-sm space-y-4">
                     <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
-                      <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-                        <Film className="w-4 h-4 text-purple-400" />
-                        <span>Recent Review Sessions</span>
+                      <h3 className="text-xs font-semibold text-white">
+                        Recent Review Sessions
                       </h3>
                       <button
                         onClick={() => setProfileActiveSubTab('projects')}
-                        className="text-[11px] text-purple-400 hover:text-purple-300 font-medium flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] text-purple-400 hover:text-purple-300 font-medium cursor-pointer"
                       >
-                        <span>View All ({rooms.length})</span>
-                        <ArrowRight className="w-3 h-3" />
+                        View All ({rooms.length}) →
                       </button>
                     </div>
 
@@ -960,7 +921,7 @@ export default function Dashboard() {
                                 {thumb ? (
                                   <img src={thumb} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                  <Film className="w-4 h-4 text-purple-400/60" />
+                                  <span className="text-[9px] font-mono text-zinc-500">VID</span>
                                 )}
                               </div>
                               <div className="min-w-0">
@@ -991,16 +952,14 @@ export default function Dashboard() {
                   {/* Recent Client Feedback Stream */}
                   <div className="bg-[#0e0e11] border border-white/[0.08] p-5 rounded-xl shadow-sm space-y-4">
                     <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
-                      <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-                        <MessageSquare className="w-4 h-4 text-purple-400" />
-                        <span>Recent Client Notes</span>
+                      <h3 className="text-xs font-semibold text-white">
+                        Recent Client Notes
                       </h3>
                       <button
                         onClick={() => setProfileActiveSubTab('reviews')}
-                        className="text-[11px] text-purple-400 hover:text-purple-300 font-medium flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] text-purple-400 hover:text-purple-300 font-medium cursor-pointer"
                       >
-                        <span>View Client Boxes ({clientGroups.length})</span>
-                        <ArrowRight className="w-3 h-3" />
+                        View Client Boxes ({clientGroups.length}) →
                       </button>
                     </div>
 
@@ -1046,8 +1005,7 @@ export default function Dashboard() {
                 {/* Header Banner */}
                 <div className="relative overflow-hidden bg-[#0e0e11] border border-white/[0.08] p-6 md:p-8 rounded-2xl shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                   <div className="space-y-2 max-w-xl z-10">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
-                      <Layers className="w-3 h-3 text-purple-400" />
+                    <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
                       <span>Projects & Sessions</span>
                     </div>
                     <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
@@ -1061,17 +1019,15 @@ export default function Dashboard() {
                   <div className="flex flex-wrap items-center gap-3 z-10">
                     <button 
                       onClick={handleCreateRoom}
-                      className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+                      className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4 text-zinc-950 font-bold" />
-                      <span>Create Session +</span>
+                      Create Session +
                     </button>
                     <button 
                       onClick={() => setCurrentMode('workspace')}
-                      className="bg-[#141417] hover:bg-[#1c1c21] text-zinc-200 font-medium text-xs px-4 py-2.5 rounded-lg border border-white/[0.08] flex items-center gap-2 transition-all cursor-pointer"
+                      className="bg-[#141417] hover:bg-[#1c1c21] text-zinc-200 font-medium text-xs px-4 py-2.5 rounded-lg border border-white/[0.08] transition-all cursor-pointer"
                     >
-                      <LayoutGrid className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Open Workspace</span>
+                      Open Workspace
                     </button>
                   </div>
                 </div>
@@ -1080,13 +1036,12 @@ export default function Dashboard() {
                 <div className="bg-[#0e0e11] border border-white/[0.08] p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-4">
                   {/* Search Input */}
                   <div className="relative flex-1 min-w-[240px] max-w-md">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
                     <input 
                       type="text"
                       value={projectSearchQuery}
                       onChange={(e) => setProjectSearchQuery(e.target.value)}
                       placeholder="Search rooms by title, folder, ID..."
-                      className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-8 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/60"
+                      className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/60"
                     />
                   </div>
 
@@ -1158,10 +1113,8 @@ export default function Dashboard() {
                               />
                             ) : (
                               <div className="w-full h-full bg-[#141417] flex flex-col items-center justify-center text-zinc-500 gap-1.5 p-2 text-center">
-                                {fallback ? (
+                                {fallback && (
                                   <img src={fallback} alt="" className="w-6 h-6 object-contain opacity-70" />
-                                ) : (
-                                  <Film className="w-6 h-6" />
                                 )}
                                 <span className="text-[10px] font-mono text-zinc-500 truncate max-w-full">
                                   {room.folder || 'Video Room'}
@@ -1169,11 +1122,11 @@ export default function Dashboard() {
                               </div>
                             )}
 
-                            {/* Hover Play Button Overlay */}
+                            {/* Hover Label Overlay */}
                             <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
-                                <Play className="w-4 h-4 ml-0.5 fill-white" />
-                              </div>
+                              <span className="px-2.5 py-1 rounded-full bg-purple-600 text-white text-[10px] font-semibold shadow-lg">
+                                Open
+                              </span>
                             </div>
 
                             {/* Version Badge on Thumbnail */}
@@ -1192,40 +1145,28 @@ export default function Dashboard() {
 
                             {/* Badges Row */}
                             <div className="flex items-center gap-2.5 flex-wrap text-xs">
-                              {/* Folder Badge */}
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
-                                <Folder className="w-3 h-3 text-purple-400" />
-                                <span>{room.folder || 'Default'}</span>
+                              <span className="text-[11px] font-medium text-zinc-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
+                                {room.folder || 'Default'}
                               </span>
 
-                              {/* Version Title Badge */}
-                              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-purple-300 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md">
-                                <Layers className="w-3 h-3 text-purple-400" />
-                                <span>{vObj?.title || `Version ${vData.currentVersion || 1}`}</span>
+                              <span className="text-[11px] font-mono text-purple-300 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md">
+                                {vObj?.title || `Version ${vData.currentVersion || 1}`}
                               </span>
 
-                              {/* State / Review Status Badge */}
-                              <span className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border font-mono ${
+                              <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border font-mono ${
                                 (room.state || 'In Progress') === 'Approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
                                 (room.state || 'In Progress') === 'Rejected' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
                                 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
                               }`}>
-                                {(room.state || 'In Progress') === 'Approved' && <CheckCircle className="w-3 h-3 text-emerald-400" />}
-                                {(room.state || 'In Progress') === 'Rejected' && <XCircle className="w-3 h-3 text-rose-400" />}
-                                {(room.state || 'In Progress') === 'In Progress' && <Clock className="w-3 h-3 text-zinc-400" />}
-                                <span>{room.state || 'In Progress'}</span>
+                                {room.state || 'In Progress'}
                               </span>
 
-                              {/* Client Comments Badge */}
-                              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-purple-300 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md">
-                                <MessageSquare className="w-3 h-3 text-purple-400" />
-                                <span>{commentsCount} comments</span>
+                              <span className="text-[11px] font-mono text-purple-300 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md">
+                                {commentsCount} comments
                               </span>
 
-                              {/* Date Created */}
-                              <span className="text-[11px] font-mono text-zinc-500 flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-zinc-600" />
-                                <span>{dayjs(room.created_at).format('MMM D, YYYY')}</span>
+                              <span className="text-[11px] font-mono text-zinc-500">
+                                {dayjs(room.created_at).format('MMM D, YYYY')}
                               </span>
                             </div>
                           </div>
@@ -1235,27 +1176,20 @@ export default function Dashboard() {
                         <div className="flex items-center gap-2 shrink-0 self-end md:self-center" onClick={(e) => e.stopPropagation()}>
                           <button
                             onClick={() => navigate(`/room/${room.id}`)}
-                            className="px-3.5 py-1.5 bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs rounded-lg transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+                            className="px-3.5 py-1.5 bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs rounded-lg transition-all shadow-sm cursor-pointer"
                           >
-                            <span>Open Room</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
+                            Open Room →
                           </button>
 
                           <button
                             onClick={(e) => handleCopyClientLink(e, room.id)}
-                            className="px-3 py-1.5 bg-[#141417] hover:bg-[#1c1c21] text-zinc-300 hover:text-white border border-white/[0.08] text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                            className="px-3 py-1.5 bg-[#141417] hover:bg-[#1c1c21] text-zinc-300 hover:text-white border border-white/[0.08] text-xs rounded-lg transition-colors cursor-pointer"
                             title="Copy Client Review Link"
                           >
                             {copiedRoomId === room.id ? (
-                              <>
-                                <CheckCheck className="w-3.5 h-3.5 text-purple-400" />
-                                <span className="text-purple-400 font-medium">Copied!</span>
-                              </>
+                              <span className="text-purple-400 font-medium">Copied!</span>
                             ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5 text-zinc-400" />
-                                <span>Client Link</span>
-                              </>
+                              <span>Client Link</span>
                             )}
                           </button>
 
@@ -1273,7 +1207,6 @@ export default function Dashboard() {
 
                   {filteredProjectRooms.length === 0 && (
                     <div className="text-center py-16 bg-[#0e0e11] border border-white/[0.08] rounded-2xl p-8 space-y-4">
-                      <Film className="w-10 h-10 text-zinc-600 mx-auto" />
                       <h3 className="text-sm font-semibold text-zinc-200">No review rooms found</h3>
                       <p className="text-xs text-zinc-400 max-w-md mx-auto">
                         {projectSearchQuery ? `No rooms match "${projectSearchQuery}".` : 'No rooms match your filter. Create your first session!'}
@@ -1298,8 +1231,7 @@ export default function Dashboard() {
                 {/* Header Banner */}
                 <div className="relative overflow-hidden bg-[#0e0e11] border border-white/[0.08] p-6 md:p-8 rounded-2xl shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                   <div className="space-y-2 max-w-xl z-10">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
-                      <MessageSquare className="w-3 h-3 text-purple-400" />
+                    <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
                       <span>Client Feedback Hub</span>
                     </div>
                     <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
@@ -1324,38 +1256,35 @@ export default function Dashboard() {
                 <div className="bg-[#0e0e11] border border-white/[0.08] p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-4">
                   {/* Search Input */}
                   <div className="relative flex-1 min-w-[240px] max-w-md">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
                     <input 
                       type="text"
                       value={feedbackSearchQuery}
                       onChange={(e) => setFeedbackSearchQuery(e.target.value)}
                       placeholder="Search client name, room title, or comment text..."
-                      className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-8 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/60"
+                      className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/60"
                     />
                   </div>
 
-                  {/* Type Filter Tabs (No Emojis, Clean Lucide Icons) */}
+                  {/* Type Filter Tabs */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {[
-                      { id: 'all', label: `All (${notifications.length})`, icon: ListFilter },
-                      { id: 'drawings', label: `Drawings (${stats.drawingsCount})`, icon: Pencil },
-                      { id: 'comments', label: 'Notes', icon: MessageSquare },
-                      { id: 'images', label: 'Images', icon: ImageIcon },
-                      { id: 'chat', label: 'Chat', icon: MessageCircle }
+                      { id: 'all', label: `All (${notifications.length})` },
+                      { id: 'drawings', label: `Drawings (${stats.drawingsCount})` },
+                      { id: 'comments', label: 'Notes' },
+                      { id: 'images', label: 'Images' },
+                      { id: 'chat', label: 'Chat' }
                     ].map((tab) => {
-                      const TabIcon = tab.icon;
                       const isActive = feedbackTypeFilter === tab.id;
                       return (
                         <button
                           key={tab.id}
                           onClick={() => setFeedbackTypeFilter(tab.id)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                             isActive
                               ? 'bg-white text-zinc-950 font-semibold shadow-sm'
                               : 'bg-[#141417] border border-white/[0.06] text-zinc-400 hover:text-white hover:bg-white/5'
                           }`}
                         >
-                          <TabIcon className={`w-3.5 h-3.5 ${isActive ? 'text-zinc-950' : 'text-purple-400'}`} />
                           <span>{tab.label}</span>
                         </button>
                       );
@@ -1375,7 +1304,6 @@ export default function Dashboard() {
                         className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#141417] border border-white/[0.08] text-zinc-400 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 ml-auto"
                         title="Toggle all client cards"
                       >
-                        <ChevronDown className={`w-3.5 h-3.5 text-purple-400 transition-transform ${clientGroups.every(c => expandedClients[c.name]) ? 'rotate-180 text-white' : ''}`} />
                         <span>{clientGroups.every(c => expandedClients[c.name]) ? 'Collapse All' : 'Expand All'}</span>
                       </button>
                     )}
@@ -1474,7 +1402,7 @@ export default function Dashboard() {
                                           {thumb ? (
                                             <img src={thumb} alt="" className="w-full h-full object-cover" />
                                           ) : (
-                                            <Film className="w-4 h-4 text-purple-400/60" />
+                                            <span className="text-[9px] font-mono text-zinc-500">VID</span>
                                           )}
                                         </div>
 
@@ -1502,10 +1430,9 @@ export default function Dashboard() {
 
                                       <button
                                         onClick={() => navigate(`/room/${room.roomId}`)}
-                                        className="self-end sm:self-center px-3 py-1 bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+                                        className="self-end sm:self-center px-3 py-1 bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs rounded-lg transition-colors cursor-pointer shrink-0"
                                       >
-                                        <span>Open Room</span>
-                                        <ArrowRight className="w-3 h-3" />
+                                        Open Room →
                                       </button>
                                     </div>
 
@@ -1519,10 +1446,8 @@ export default function Dashboard() {
                                         >
                                           <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <div className="flex items-center gap-2 flex-wrap">
-                                              {/* Video Timestamp Badge */}
-                                              <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-300 font-mono text-[11px] font-medium border border-purple-500/20 flex items-center gap-1">
-                                                <Clock className="w-3 h-3 text-purple-400" />
-                                                <span>{comment.formattedTime}</span>
+                                              <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-300 font-mono text-[11px] font-medium border border-purple-500/20">
+                                                {comment.formattedTime}
                                               </span>
 
                                               {comment.version && (
@@ -1532,23 +1457,20 @@ export default function Dashboard() {
                                               )}
 
                                               {comment.hasDrawing && (
-                                                <span className="px-1.5 py-0.5 bg-white/10 text-white border border-white/20 text-[10px] rounded-md font-medium flex items-center gap-1">
-                                                  <Pencil className="w-2.5 h-2.5 text-white" />
-                                                  <span>Visual Drawing</span>
+                                                <span className="px-1.5 py-0.5 bg-white/10 text-white border border-white/20 text-[10px] rounded-md font-medium">
+                                                  Visual Drawing
                                                 </span>
                                               )}
 
                                               {comment.hasImage && (
-                                                <span className="px-1.5 py-0.5 bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[10px] rounded-md font-medium flex items-center gap-1">
-                                                  <ImageIcon className="w-2.5 h-2.5 text-purple-400" />
-                                                  <span>Attached Image</span>
+                                                <span className="px-1.5 py-0.5 bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[10px] rounded-md font-medium">
+                                                  Attached Image
                                                 </span>
                                               )}
 
                                               {comment.isChat && (
-                                                <span className="px-1.5 py-0.5 bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[10px] rounded-md font-medium flex items-center gap-1">
-                                                  <MessageCircle className="w-2.5 h-2.5 text-purple-400" />
-                                                  <span>Chat</span>
+                                                <span className="px-1.5 py-0.5 bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[10px] rounded-md font-medium">
+                                                  Chat
                                                 </span>
                                               )}
                                             </div>
@@ -1589,7 +1511,6 @@ export default function Dashboard() {
 
                   {clientGroups.length === 0 && (
                     <div className="text-center py-16 bg-[#0e0e11] border border-white/[0.08] rounded-2xl p-8 space-y-4">
-                      <MessageSquare className="w-10 h-10 text-zinc-600 mx-auto" />
                       <h3 className="text-sm font-semibold text-zinc-200">No client feedback found</h3>
                       <p className="text-xs text-zinc-400 max-w-md mx-auto">
                         {feedbackSearchQuery ? `No comments match "${feedbackSearchQuery}".` : 'Share your room links with clients to collect timestamped feedback and visual drawings.'}
@@ -1608,8 +1529,7 @@ export default function Dashboard() {
                 {/* Header Banner */}
                 <div className="relative overflow-hidden bg-[#0e0e11] border border-white/[0.08] p-6 md:p-8 rounded-2xl shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                   <div className="space-y-2 max-w-xl z-10">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
-                      <Icons8Analytics className="w-3 h-3 text-purple-400" />
+                    <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[10px] font-mono font-medium uppercase">
                       <span>Project Analytics</span>
                     </div>
                     <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
@@ -1623,10 +1543,9 @@ export default function Dashboard() {
                   <div className="flex flex-wrap items-center gap-3 z-10">
                     <button 
                       onClick={() => setProfileActiveSubTab('projects')}
-                      className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+                      className="bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer"
                     >
-                      <Icons8Layers className="w-4 h-4 text-zinc-950 font-bold" />
-                      <span>View Projects</span>
+                      View Projects
                     </button>
                   </div>
                 </div>
@@ -1661,9 +1580,8 @@ export default function Dashboard() {
                 {/* Velocity and Status breakdown */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-2 bg-[#0e0e11] border border-white/[0.08] p-5 md:p-6 rounded-xl shadow-sm space-y-4">
-                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                      <Icons8Analytics className="w-4 h-4 text-purple-400" />
-                      <span>Project Velocity & Reviews</span>
+                    <h2 className="text-sm font-semibold text-white">
+                      Project Velocity & Reviews
                     </h2>
                     <div className="h-48 flex items-end justify-between gap-3 pt-4">
                       {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map((month, idx) => (
@@ -1679,9 +1597,8 @@ export default function Dashboard() {
                   </div>
 
                   <div className="bg-[#0e0e11] border border-white/[0.08] p-5 md:p-6 rounded-xl shadow-sm space-y-4">
-                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                      <Icons8CheckCircle className="w-4 h-4 text-purple-400" />
-                      <span>Status Breakdown</span>
+                    <h2 className="text-sm font-semibold text-white">
+                      Status Breakdown
                     </h2>
                     <div className="space-y-3 pt-2">
                       <div className="flex justify-between text-xs">
@@ -1727,6 +1644,13 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* ============================================================= */}
+            {/* SUB-TAB 5: WHAT'S NEW                                         */}
+            {/* ============================================================= */}
+            {profileActiveSubTab === 'whats-new' && (
+              <WhatsNewSection user={user} />
             )}
           </main>
         </div>
@@ -1789,21 +1713,20 @@ export default function Dashboard() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-2 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
                   <span>FOLDERS</span>
-                  <button onClick={handleCreateFolder} className="text-zinc-400 hover:text-white transition-colors" title="New Folder">
+                  <button onClick={handleCreateFolder} className="text-zinc-400 hover:text-white transition-colors cursor-pointer" title="New Folder">
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 {/* All Rooms Button */}
                 <button 
-                  onClick={() => { setActiveFolder('All Rooms'); setActiveState(null); setIsSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    activeFolder === 'All Rooms' && !activeState 
+                  onClick={() => { setWorkspaceTab('rooms'); setActiveFolder('All Rooms'); setActiveState(null); setIsSidebarOpen(false); }}
+                  className={`w-full flex items-center px-3 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    workspaceTab === 'rooms' && activeFolder === 'All Rooms' && !activeState 
                       ? 'bg-zinc-800/80 text-white shadow-sm' 
                       : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <Folder className="w-4 h-4 text-zinc-400" />
                   <span>All Rooms</span>
                 </button>
 
@@ -1811,14 +1734,13 @@ export default function Dashboard() {
                 {customFolders.map(f => (
                   <button
                     key={f}
-                    onClick={() => { setActiveFolder(f); setActiveState(null); setIsSidebarOpen(false); }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                      activeFolder === f && !activeState 
+                    onClick={() => { setWorkspaceTab('rooms'); setActiveFolder(f); setActiveState(null); setIsSidebarOpen(false); }}
+                    className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                      workspaceTab === 'rooms' && activeFolder === f && !activeState 
                         ? 'bg-zinc-800/80 text-white font-semibold shadow-sm' 
                         : 'text-zinc-400 hover:text-white hover:bg-white/5'
                     }`}
                   >
-                    <Folder className="w-4 h-4 text-zinc-400" />
                     <span className="truncate">{f}</span>
                   </button>
                 ))}
@@ -1831,39 +1753,56 @@ export default function Dashboard() {
                 </div>
 
                 <button
-                  onClick={() => { setActiveState(activeState === 'Approved' ? null : 'Approved'); setIsSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                    activeState === 'Approved' 
+                  onClick={() => { setWorkspaceTab('rooms'); setActiveState(activeState === 'Approved' ? null : 'Approved'); setIsSidebarOpen(false); }}
+                  className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    workspaceTab === 'rooms' && activeState === 'Approved' 
                       ? 'bg-zinc-800/80 text-white font-semibold' 
                       : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <CheckCircle className="w-4 h-4 text-zinc-400" />
                   <span>Approved</span>
                 </button>
 
                 <button
-                  onClick={() => { setActiveState(activeState === 'In Progress' ? null : 'In Progress'); setIsSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                    activeState === 'In Progress' 
+                  onClick={() => { setWorkspaceTab('rooms'); setActiveState(activeState === 'In Progress' ? null : 'In Progress'); setIsSidebarOpen(false); }}
+                  className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    workspaceTab === 'rooms' && activeState === 'In Progress' 
                       ? 'bg-zinc-800/80 text-white font-semibold' 
                       : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <Clock className="w-4 h-4 text-zinc-400" />
                   <span>In Progress</span>
                 </button>
 
                 <button
-                  onClick={() => { setActiveState(activeState === 'Rejected' ? null : 'Rejected'); setIsSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                    activeState === 'Rejected' 
+                  onClick={() => { setWorkspaceTab('rooms'); setActiveState(activeState === 'Rejected' ? null : 'Rejected'); setIsSidebarOpen(false); }}
+                  className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    workspaceTab === 'rooms' && activeState === 'Rejected' 
                       ? 'bg-zinc-800/80 text-white font-semibold' 
                       : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <XCircle className="w-4 h-4 text-zinc-400" />
                   <span>Rejected</span>
+                </button>
+              </div>
+
+              {/* UPDATES / WHAT'S NEW Section */}
+              <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                <div className="px-2 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                  UPDATES
+                </div>
+                <button
+                  onClick={() => { setWorkspaceTab('whats-new'); setIsSidebarOpen(false); }}
+                  className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    workspaceTab === 'whats-new'
+                      ? 'bg-purple-500/15 text-white font-semibold border border-purple-500/30'
+                      : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <span>What&apos;s New</span>
+                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/25">
+                    v2.4
+                  </span>
                 </button>
               </div>
             </div>
@@ -1891,14 +1830,41 @@ export default function Dashboard() {
                 </button>
                 <span className="hidden xs:inline">MarkItPlayer</span>
                 <span className="hidden xs:inline">/</span>
-                <span className="hidden sm:inline">All Assets</span>
+                <span className="hidden sm:inline">{workspaceTab === 'whats-new' ? 'Updates' : 'All Assets'}</span>
                 <span className="hidden sm:inline">/</span>
-                <span className="text-white font-semibold flex items-center gap-1 cursor-pointer truncate">
-                  {activeFolder} <ChevronDown className="w-3 h-3 text-zinc-400 shrink-0" />
+                <span className="text-white font-semibold flex items-center gap-1 truncate">
+                  {workspaceTab === 'whats-new' ? "What's New" : activeFolder}
                 </span>
+              </div>
+
+              <div className="flex items-center gap-1 bg-[#141417] p-1 rounded-lg border border-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceTab('rooms')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    workspaceTab === 'rooms' ? 'bg-white text-zinc-950 font-semibold' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Rooms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceTab('whats-new')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    workspaceTab === 'whats-new' ? 'bg-white text-zinc-950 font-semibold' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  What&apos;s New
+                </button>
               </div>
             </header>
 
+            {workspaceTab === 'whats-new' ? (
+              <main className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar">
+                <WhatsNewSection user={user} />
+              </main>
+            ) : (
+            <>
             {/* Secondary Toolbar */}
             <div className="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 text-xs">
               
@@ -1921,10 +1887,9 @@ export default function Dashboard() {
                 <div className="relative">
                   <button 
                     onClick={() => setShowAppearanceMenu(!showAppearanceMenu)}
-                    className="flex items-center gap-1.5 hover:text-white cursor-pointer"
+                    className="hover:text-white cursor-pointer"
                   >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>Appearance</span>
+                    Appearance
                   </button>
                   {showAppearanceMenu && (
                     <div className="absolute left-0 top-full mt-1 w-36 bg-[#141417] border border-white/[0.1] rounded-xl shadow-xl z-50 py-1.5">
@@ -1950,10 +1915,9 @@ export default function Dashboard() {
                 <div className="relative">
                   <button 
                     onClick={() => setShowFieldsMenu(!showFieldsMenu)}
-                    className="flex items-center gap-1.5 hover:text-white cursor-pointer"
+                    className="hover:text-white cursor-pointer"
                   >
-                    <ListFilter className="w-3.5 h-3.5" />
-                    <span>Fields {visibleFieldsCount} Visible</span>
+                    Fields {visibleFieldsCount} Visible
                   </button>
                   {showFieldsMenu && (
                     <div className="absolute left-0 top-full mt-1 w-40 bg-[#141417] border border-white/[0.1] rounded-xl shadow-xl z-50 py-1.5">
@@ -2005,32 +1969,28 @@ export default function Dashboard() {
 
               {/* Right Toolbar Controls */}
               <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-                  <input 
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search in Rooms"
-                    className="bg-[#141417] border border-white/[0.08] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/50 w-36 xs:w-44 sm:w-56"
-                  />
-                </div>
+                <input 
+                  id="search-input"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search in Rooms"
+                  className="bg-[#141417] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/50 w-36 xs:w-44 sm:w-56"
+                />
 
                 <button 
                   onClick={handleManualRefresh}
                   disabled={refreshing}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#141417] hover:bg-[#1c1c21] text-zinc-300 hover:text-white transition-colors cursor-pointer text-xs"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#141417] hover:bg-[#1c1c21] text-zinc-300 hover:text-white transition-colors cursor-pointer text-xs"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-purple-400' : ''}`} />
-                  <span className="hidden xs:inline">Refresh</span>
+                  {refreshing ? 'Refreshing...' : 'Refresh'}
                 </button>
 
                 <button 
                   onClick={handleCreateRoom}
-                  className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer shadow-sm"
+                  className="px-3 sm:px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer shadow-sm"
                 >
-                  <Plus className="w-3.5 h-3.5 text-zinc-950 font-bold" />
-                  <span>New</span>
+                  New +
                 </button>
               </div>
             </div>
@@ -2044,12 +2004,11 @@ export default function Dashboard() {
             <main className="flex-1 overflow-y-auto p-3 sm:p-6 custom-scrollbar">
               {loading ? (
                 <div className="flex flex-col items-center justify-center py-20 text-zinc-500 gap-3">
-                  <RefreshCw className="w-7 h-7 animate-spin text-purple-400" />
+                  <div className="w-6 h-6 border-2 border-zinc-700 border-t-purple-500 rounded-full animate-spin" />
                   <span className="text-xs font-medium text-zinc-400">Loading rooms...</span>
                 </div>
               ) : filteredRooms.length === 0 ? (
                 <div className="text-center py-20 bg-[#0e0e11] border border-white/[0.08] rounded-2xl p-8 space-y-4">
-                  <Film className="w-10 h-10 text-zinc-600 mx-auto" />
                   <h3 className="text-sm font-semibold text-zinc-200">No rooms found</h3>
                   <p className="text-xs text-zinc-400 max-w-md mx-auto">
                     {searchQuery ? `No rooms match "${searchQuery}".` : 'Create your first video review room.'}
@@ -2139,9 +2098,9 @@ export default function Dashboard() {
                                         alert("Error renaming room: " + error.message);
                                       }
                                     }}
-                                    className="w-full text-left px-4 py-2 text-sm text-zinc-300 hover:text-white hover:bg-white/5 flex items-center gap-2"
+                                    className="w-full text-left px-4 py-2 text-sm text-zinc-300 hover:text-white hover:bg-white/5"
                                   >
-                                    <Edit2 className="w-3.5 h-3.5" /> Rename Room
+                                    Rename Room
                                   </button>
                                   <div className="h-px bg-white/5 my-1" />
                                   <div className="px-4 py-1 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Move to Folder</div>
@@ -2156,9 +2115,9 @@ export default function Dashboard() {
                                           setRooms(rooms.map(r => r.id === room.id ? { ...r, folder: f } : r));
                                         }
                                       }}
-                                      className="w-full text-left px-4 py-2 text-sm text-zinc-300 hover:text-white hover:bg-white/5 flex items-center gap-2"
+                                      className="w-full text-left px-4 py-2 text-sm text-zinc-300 hover:text-white hover:bg-white/5"
                                     >
-                                      <Folder className="w-3.5 h-3.5" /> {f}
+                                      {f}
                                     </button>
                                   ))}
                                   <button 
@@ -2174,9 +2133,9 @@ export default function Dashboard() {
                                       await supabase.from('rooms').update({ folder: folderName }).eq('id', room.id);
                                       setRooms(rooms.map(r => r.id === room.id ? { ...r, folder: folderName } : r));
                                     }}
-                                    className="w-full text-left px-4 py-2 text-sm text-purple-400 hover:text-purple-300 hover:bg-white/5 flex items-center gap-2"
+                                    className="w-full text-left px-4 py-2 text-sm text-purple-400 hover:text-purple-300 hover:bg-white/5"
                                   >
-                                    <Plus className="w-3.5 h-3.5" /> Create New Folder
+                                    + Create New Folder
                                   </button>
                                   <div className="h-px bg-white/5 my-1" />
                                   <div className="px-4 py-1 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Set State</div>
@@ -2189,20 +2148,17 @@ export default function Dashboard() {
                                         await supabase.from('rooms').update({ state: st }).eq('id', room.id);
                                         setRooms(rooms.map(r => r.id === room.id ? { ...r, state: st } : r));
                                       }}
-                                      className="w-full text-left px-4 py-2 text-sm text-zinc-300 hover:text-white hover:bg-white/5 flex items-center gap-2"
+                                      className="w-full text-left px-4 py-2 text-sm text-zinc-300 hover:text-white hover:bg-white/5"
                                     >
-                                      {st === 'In Progress' && <Clock className="w-3.5 h-3.5 text-zinc-400" />}
-                                      {st === 'Approved' && <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />}
-                                      {st === 'Rejected' && <XCircle className="w-3.5 h-3.5 text-rose-400" />}
                                       {st}
                                     </button>
                                   ))}
                                   <div className="h-px bg-white/5 my-1" />
                                   <button 
                                     onClick={(e) => { e.stopPropagation(); setMenuOpenForRoom(null); handleDeleteRoom(e, room.id); }}
-                                    className="w-full text-left px-4 py-2 text-sm text-purple-400 hover:text-purple-300 hover:bg-purple-500/10 flex items-center gap-2 transition-colors"
+                                    className="w-full text-left px-4 py-2 text-sm text-purple-400 hover:text-purple-300 hover:bg-purple-500/10 transition-colors"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" /> Delete Room
+                                    Delete Room
                                   </button>
                                 </div>
                               )}
@@ -2219,28 +2175,17 @@ export default function Dashboard() {
                           {/* Bottom Row */}
                           <div className="pt-4 border-t border-white/5 flex items-center gap-4 text-xs font-medium text-zinc-500">
                             {visibleFields.date && (
-                              <div className="flex items-center gap-1.5">
-                                <Clock className="w-3.5 h-3.5" />
-                                <span>{dayjs(room.created_at).fromNow()}</span>
-                              </div>
+                              <span>{dayjs(room.created_at).fromNow()}</span>
                             )}
                             {visibleFields.users && (
-                              <div className="flex items-center gap-1.5">
-                                <Users className="w-3.5 h-3.5" />
-                                <span>1</span>
-                              </div>
+                              <span>1 user</span>
                             )}
                             {visibleFields.comments && (
-                              <div className="flex items-center gap-1.5">
-                                <MessageSquare className="w-3.5 h-3.5" />
-                                <span>{room.comments?.[0]?.count || 0}</span>
-                              </div>
+                              <span>{room.comments?.[0]?.count || 0} notes</span>
                             )}
                             <div className="ml-auto flex items-center gap-3">
-                              {fallback ? (
+                              {fallback && (
                                 <img src={fallback} alt="" className="w-4 h-4 object-contain opacity-80" />
-                              ) : (
-                                <Video className="w-4 h-4 text-zinc-500" />
                               )}
                               {visibleFields.version && (
                                 <div className="bg-white/5 px-2 py-0.5 rounded text-[10px] text-purple-300 font-mono border border-purple-500/20">
@@ -2329,6 +2274,8 @@ export default function Dashboard() {
                 </div>
               )}
             </main>
+            </>
+            )}
           </div>
 
           {/* Right Floating Quick Action Dock */}
@@ -2406,8 +2353,8 @@ export default function Dashboard() {
                 {showNotifications && (
                   <div className="absolute top-1/2 -translate-y-1/2 right-full mr-3.5 w-80 bg-[#1a1b23] border border-white/10 rounded-xl shadow-2xl z-50 p-4 max-h-96 overflow-y-auto">
                     <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
-                      <h4 className="text-white font-semibold text-xs flex items-center gap-2">
-                        <Bell className="w-3.5 h-3.5 text-purple-400" /> Client Messages
+                      <h4 className="text-white font-semibold text-xs">
+                        Client Messages
                       </h4>
                       <button 
                         onClick={() => { setShowNotifications(false); navigate('/notifications'); }}

@@ -1,25 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  TrendingUp, 
-  Film, 
-  MessageSquare, 
-  CheckCircle, 
-  Clock, 
-  Calendar, 
-  Layers,
-  ArrowUpRight,
-  Activity,
-  Sparkles,
-  Zap,
-  Filter
-} from 'lucide-react';
-import {
-  Icons8Activity,
-  Icons8Comments,
-  Icons8Film,
-  Icons8CheckCircle,
-  Icons8Zap
-} from './Icons8';
 import dayjs from 'dayjs';
 
 /**
@@ -156,12 +135,7 @@ export function AnalyticsCharts({ rooms = [], comments = [] }) {
         {/* Header with Title & Time Range Switcher */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                <Icons8Activity className="w-4 h-4" />
-              </span>
-              <h3 className="text-sm font-semibold text-white tracking-tight">Review Activity & Velocity</h3>
-            </div>
+            <h3 className="text-sm font-semibold text-white tracking-tight mb-1">Review Activity & Velocity</h3>
             <p className="text-xs text-zinc-400">Timeline feedback and session creations over time</p>
           </div>
 
@@ -349,16 +323,16 @@ export function AnalyticsCharts({ rooms = [], comments = [] }) {
                 </div>
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center justify-between gap-3 text-purple-300">
-                    <span className="flex items-center gap-1"><Icons8Comments className="w-3 h-3" /> Comments:</span>
+                    <span>Comments:</span>
                     <span className="font-mono font-semibold">{hoveredPoint.data.comments}</span>
                   </div>
                   <div className="flex items-center justify-between gap-3 text-white">
-                    <span className="flex items-center gap-1"><Icons8Film className="w-3 h-3" /> Sessions:</span>
+                    <span>Sessions:</span>
                     <span className="font-mono font-semibold">{hoveredPoint.data.rooms}</span>
                   </div>
                   {hoveredPoint.data.approved > 0 && (
                     <div className="flex items-center justify-between gap-3 text-zinc-300">
-                      <span className="flex items-center gap-1"><Icons8CheckCircle className="w-3 h-3" /> Approved:</span>
+                      <span>Approved:</span>
                       <span className="font-mono font-semibold">{hoveredPoint.data.approved}</span>
                     </div>
                   )}
@@ -376,9 +350,8 @@ export function AnalyticsCharts({ rooms = [], comments = [] }) {
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h4 className="text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Layers size={14} className="text-purple-400" />
-                  <span>Video Storage Ecosystem</span>
+                <h4 className="text-xs font-semibold text-white uppercase tracking-wider">
+                  Video Storage Ecosystem
                 </h4>
                 <p className="text-[11px] text-zinc-400 mt-0.5">Asset source distribution across review sessions</p>
               </div>
@@ -481,9 +454,8 @@ export function AnalyticsCharts({ rooms = [], comments = [] }) {
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h4 className="text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Icons8CheckCircle className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Review Lifecycle Funnel</span>
+                <h4 className="text-xs font-semibold text-white uppercase tracking-wider">
+                  Review Lifecycle Funnel
                 </h4>
                 <p className="text-[11px] text-zinc-400 mt-0.5">Real-time status progression of active projects</p>
               </div>
@@ -555,8 +527,8 @@ export function AnalyticsCharts({ rooms = [], comments = [] }) {
 
           <div className="mt-3 pt-3 border-t border-white/[0.08] flex items-center justify-between text-[11px] text-zinc-400">
             <span>Workflow efficiency:</span>
-            <span className="font-semibold text-purple-400 flex items-center gap-1">
-              <Icons8Zap className="w-3 h-3" /> Real-time instant sync
+            <span className="font-semibold text-purple-400">
+              Real-time instant sync
             </span>
           </div>
         </div>

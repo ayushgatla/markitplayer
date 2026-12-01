@@ -1,54 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Shield,
-  Users,
-  Film,
-  MessageSquare,
-  ArrowLeft,
-  Search,
-  Plus,
   Trash2,
-  CheckCircle,
-  Clock,
   ExternalLink,
-  Layers,
-  BarChart3,
-  UserCheck,
   RefreshCw,
-  AlertCircle,
-  Crown,
-  ChevronRight,
-  TrendingUp,
-  EyeOff,
-  Eye,
-  UserMinus,
-  UserPlus,
   Check,
-  Filter,
   Menu,
   X,
   Bell,
-  Star,
-  Moon,
-  Folder,
-  LayoutGrid,
-  Activity,
-  Sparkles,
-  ArrowUpRight,
-  TrendingDown,
-  ChevronDown,
-  Mail,
-  Send,
   Copy,
-  Inbox,
-  AtSign,
-  CheckCheck,
-  Trophy,
-  Flame,
-  Zap,
-  Medal,
-  Award
+  Search
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
@@ -78,6 +39,11 @@ import {
   markUsersAsMailed,
   unmarkUsersAsMailed
 } from '../utils/userRegistry';
+import {
+  parseReportsFromRooms,
+  syncReportStatusesWithDatabase,
+  updateReportStatus
+} from '../utils/reportsHelper';
 
 dayjs.extend(relativeTime);
 
@@ -111,6 +77,9 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [rooms, setRooms] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [reportStatuses, setReportStatuses] = useState({});
+  const [reportStatusFilter, setReportStatusFilter] = useState('all'); // 'all' | 'open' | 'in_review' | 'resolved'
   const [comments, setComments] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState(getCachedUserProfiles());
   const [excludedUserIds, setExcludedUserIds] = useState(() => new Set(getCachedExcludedUserIds()));
@@ -205,12 +174,12 @@ export default function AdminDashboard() {
 
       if (allRooms && Array.isArray(allRooms)) {
         const realRooms = allRooms.filter(
-          r => r.folder !== '__system_admin_config__' && 
-               r.folder !== '__system_user_registry__' &&
-               r.folder !== '__system_excluded_users__' &&
-               r.folder !== '__system_mailed_users__'
+          r => (!r.folder || !r.folder.startsWith('__system_')) && (!r.title || !r.title.startsWith('Profile:'))
         );
         setRooms(realRooms);
+        const statuses = await syncReportStatusesWithDatabase(allRooms);
+        setReportStatuses(statuses);
+        setReports(parseReportsFromRooms(allRooms, statuses));
       }
       if (allComments && Array.isArray(allComments)) setComments(allComments);
       if (syncedAdmins) setAdminList(syncedAdmins);
@@ -1017,9 +986,6 @@ export default function AdminDashboard() {
     return (
       <div className="min-h-screen bg-[#09090b] flex flex-col items-center justify-center p-6 text-zinc-100 font-sans">
         <div className="bg-[#0e0e11] border border-white/[0.08] rounded-lg p-6 md:p-8 max-w-md w-full text-center shadow-2xl">
-          <div className="w-12 h-12 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center mx-auto mb-4">
-            <AlertCircle size={24} />
-          </div>
           <h2 className="text-lg font-bold mb-2">Access Restricted</h2>
           <p className="text-xs text-zinc-400 mb-6 leading-relaxed">
             The Admin Console is restricted to designated administrators. Current account: <span className="font-mono text-purple-300 font-semibold">{userEmail || 'Guest'}</span>.
@@ -1038,7 +1004,6 @@ export default function AdminDashboard() {
               }}
               className="w-full py-2.5 bg-white hover:bg-zinc-200 text-black font-semibold rounded-lg text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <RefreshCw size={13} />
               <span>Check Admin Permissions</span>
             </button>
             <button
@@ -1106,13 +1071,12 @@ export default function AdminDashboard() {
             <nav className="space-y-1">
               <button
                 onClick={() => { setActiveTab('overview'); setIsSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`w-full flex items-center px-3 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                   activeTab === 'overview'
                     ? 'bg-purple-500/10 text-white border-l-2 border-purple-400 shadow-sm'
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <LayoutGrid size={15} className={activeTab === 'overview' ? 'text-purple-400' : 'text-zinc-500'} />
                 <span>Dashboard Overview</span>
               </button>
 
@@ -1124,10 +1088,7 @@ export default function AdminDashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Film size={15} className={activeTab === 'projects' ? 'text-purple-400' : 'text-zinc-500'} />
-                  <span>Projects & Sessions</span>
-                </div>
+                <span>Projects & Sessions</span>
                 <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded-lg font-mono">
                   {stats.totalRooms}
                 </span>
@@ -1141,10 +1102,7 @@ export default function AdminDashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Users size={15} className={activeTab === 'users' ? 'text-purple-400' : 'text-zinc-500'} />
-                  <span>Editors Directory</span>
-                </div>
+                <span>Editors Directory</span>
                 <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded-lg font-mono">
                   {stats.totalUsers}
                 </span>
@@ -1158,13 +1116,9 @@ export default function AdminDashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Trophy size={15} className={activeTab === 'rankings' ? 'text-purple-400' : 'text-zinc-500'} />
-                  <span>Active Rankings</span>
-                </div>
-                <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded-lg font-mono flex items-center gap-0.5">
-                  <Flame size={10} className="text-purple-400" />
-                  <span>Ranked</span>
+                <span>Active Rankings</span>
+                <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded-lg font-mono">
+                  Ranked
                 </span>
               </button>
 
@@ -1176,12 +1130,23 @@ export default function AdminDashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Mail size={15} className={activeTab === 'emails' ? 'text-purple-400' : 'text-zinc-500'} />
-                  <span>Mail Users</span>
-                </div>
+                <span>Mail Users</span>
                 <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded-lg font-mono">
                   {usersWithEmail.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab('reports'); setIsSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  activeTab === 'reports'
+                    ? 'bg-purple-500/10 text-white border-l-2 border-purple-400 shadow-sm'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span>User Reports</span>
+                <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded-lg font-mono">
+                  {reports.filter(r => r.status !== 'resolved').length}
                 </span>
               </button>
 
@@ -1193,10 +1158,7 @@ export default function AdminDashboard() {
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <UserCheck size={15} className={activeTab === 'admins' ? 'text-purple-400' : 'text-zinc-500'} />
-                  <span>Admin Privileges</span>
-                </div>
+                <span>Admin Privileges</span>
                 <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded-lg font-mono">
                   {adminList.length}
                 </span>
@@ -1204,13 +1166,12 @@ export default function AdminDashboard() {
 
               <button
                 onClick={() => { setActiveTab('analytics'); setIsSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`w-full flex items-center px-3 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                   activeTab === 'analytics'
                     ? 'bg-purple-500/10 text-white border-l-2 border-purple-400 shadow-sm'
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <BarChart3 size={15} className={activeTab === 'analytics' ? 'text-purple-400' : 'text-zinc-500'} />
                 <span>Analytics & Charts</span>
               </button>
             </nav>
@@ -1223,21 +1184,15 @@ export default function AdminDashboard() {
                 onClick={() => navigate('/dashboard')}
                 className="w-full flex items-center justify-between px-3 py-2 text-xs text-zinc-400 hover:text-white hover:bg-white/5 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <ExternalLink size={13} />
-                  <span>User Dashboard</span>
-                </div>
-                <ArrowUpRight size={12} className="text-zinc-500" />
+                <span>User Dashboard</span>
+                <span className="text-zinc-500 font-mono">↗</span>
               </button>
               <button
                 onClick={() => navigate('/project/new')}
                 className="w-full flex items-center justify-between px-3 py-2 text-xs text-zinc-400 hover:text-white hover:bg-white/5 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <Plus size={13} />
-                  <span>Create Session</span>
-                </div>
-                <ArrowUpRight size={12} className="text-zinc-500" />
+                <span>Create Session</span>
+                <span className="text-zinc-500 font-mono">+</span>
               </button>
             </nav>
           </div>
@@ -1250,9 +1205,8 @@ export default function AdminDashboard() {
               {(user?.email || 'A').slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-zinc-200 truncate flex items-center gap-1">
-                <span>{user?.email?.split('@')[0] || 'Admin'}</span>
-                <Crown size={11} className="text-purple-400 shrink-0" />
+              <div className="text-xs font-semibold text-zinc-200 truncate">
+                {user?.email?.split('@')[0] || 'Admin'}
               </div>
               <div className="text-[10px] text-zinc-500 truncate font-mono">
                 {isPrimaryAdmin(user?.email) ? 'Primary Super Admin' : 'Administrator'}
@@ -1286,6 +1240,8 @@ export default function AdminDashboard() {
                   ? 'Active Rankings'
                   : activeTab === 'emails'
                   ? 'Mail Users'
+                  : activeTab === 'reports'
+                  ? 'User Reports'
                   : activeTab === 'admins'
                   ? 'Admins'
                   : 'Analytics'}
@@ -1299,13 +1255,12 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Desktop Search Box */}
             <div className="relative hidden md:block w-48 lg:w-72">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
                 placeholder="Search here..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-9 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50 transition-colors"
+                className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50 transition-colors"
               />
             </div>
 
@@ -1357,14 +1312,13 @@ export default function AdminDashboard() {
         {mobileSearchOpen && (
           <div className="md:hidden bg-[#0e0e11] border-b border-white/[0.08] p-3 animate-in slide-in-from-top-2 duration-200">
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
                 placeholder="Search sessions, users, URLs..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 autoFocus
-                className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-9 pr-8 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
+                className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3 pr-8 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
               />
               {searchQuery && (
                 <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white text-xs"><X size={14} /></button>
@@ -1412,7 +1366,7 @@ export default function AdminDashboard() {
                     <div className="w-36 h-24 bg-purple-500/10 border border-purple-500/20 p-2.5 backdrop-blur-md rounded-lg shadow-xl flex flex-col justify-between">
                       <div className="flex items-center justify-between text-[10px] text-purple-300 font-mono">
                         <span>Realtime API</span>
-                        <Activity size={12} className="text-purple-400 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
                       </div>
                       <div className="h-10 flex items-end gap-1 px-1">
                         <div className="flex-1 bg-purple-500/40 h-[40%]"></div>
@@ -1434,9 +1388,8 @@ export default function AdminDashboard() {
                     <div>
                       <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1">Total Editors</div>
                       <div className="text-2xl md:text-3xl font-black text-white">{stats.totalUsers}</div>
-                      <div className="text-[11px] text-purple-400 flex items-center gap-1 font-semibold mt-1">
-                        <TrendingUp size={12} />
-                        <span>+0.5% active</span>
+                      <div className="text-[11px] text-purple-400 font-semibold mt-1">
+                        +0.5% active
                       </div>
                     </div>
                     <div className="mt-4 pt-3 border-t border-white/[0.08] flex items-end gap-1.5 h-8">
@@ -1491,9 +1444,8 @@ export default function AdminDashboard() {
                     <div>
                       <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1">Total Versions</div>
                       <div className="text-2xl md:text-3xl font-black text-white">{stats.totalVersions}</div>
-                      <div className="text-[11px] text-purple-400 flex items-center gap-1 font-semibold mt-1">
-                        <TrendingUp size={12} />
-                        <span>+2% new uploads</span>
+                      <div className="text-[11px] text-purple-400 font-semibold mt-1">
+                        +2% new uploads
                       </div>
                     </div>
                     <div className="mt-4 pt-3 border-t border-white/[0.08]">
@@ -1513,9 +1465,8 @@ export default function AdminDashboard() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold text-white tracking-tight">User Signups & Daily Growth</h3>
-                        <span className="px-2 py-0.5 text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30 flex items-center gap-1">
-                          <Sparkles size={10} className="text-purple-400" />
-                          <span>Live Signups</span>
+                        <span className="px-2 py-0.5 text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                          Live Signups
                         </span>
                       </div>
                       <div className="flex items-center gap-3 sm:gap-4 text-[11px] sm:text-xs text-zinc-400 mt-2 flex-wrap">
@@ -1685,10 +1636,9 @@ export default function AdminDashboard() {
                   </div>
                   <button
                     onClick={() => setActiveTab('projects')}
-                    className="text-xs text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                    className="text-xs text-purple-400 hover:text-purple-300 font-semibold cursor-pointer shrink-0"
                   >
-                    <span>View all ({stats.totalRooms})</span>
-                    <ChevronRight size={13} />
+                    View all ({stats.totalRooms})
                   </button>
                 </div>
 
@@ -1744,10 +1694,9 @@ export default function AdminDashboard() {
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
                               <button
                                 onClick={() => window.open(`/room/${room.id}`, '_blank')}
-                                className="text-xs text-purple-400 hover:text-purple-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                className="text-xs text-purple-400 hover:text-purple-300 font-semibold cursor-pointer"
                               >
-                                <span>Open</span>
-                                <ExternalLink size={11} />
+                                Open
                               </button>
                             </td>
                           </tr>
@@ -1765,13 +1714,12 @@ export default function AdminDashboard() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#0e0e11] p-4 border border-white/[0.08] rounded-lg">
                 <div className="relative flex-1 max-w-md">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
                   <input
                     type="text"
                     placeholder="Search sessions by title, URL or ID..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-9 pr-4 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
+                    className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3.5 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
                   />
                 </div>
 
@@ -1854,10 +1802,9 @@ export default function AdminDashboard() {
                               <td className="px-4 py-3.5 text-right space-x-2 whitespace-nowrap">
                                 <button
                                   onClick={() => window.open(`/room/${room.id}`, '_blank')}
-                                  className="text-xs text-purple-400 hover:text-purple-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  className="text-xs text-purple-400 hover:text-purple-300 font-semibold cursor-pointer"
                                 >
-                                  <span>Open</span>
-                                  <ExternalLink size={11} />
+                                  Open
                                 </button>
                                 <button
                                   onClick={() => handleDeleteRoom(room.id)}
@@ -1921,11 +1868,10 @@ export default function AdminDashboard() {
                     {stats.totalExcluded > 0 && (
                       <button
                         onClick={handleIncludeAllUsers}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-lg transition-colors cursor-pointer"
                         title="Include all excluded users"
                       >
-                        <UserPlus size={12} />
-                        <span>Include All ({stats.totalExcluded})</span>
+                        Include All ({stats.totalExcluded})
                       </button>
                     )}
                     <div className="text-xs text-zinc-400 font-mono">
@@ -1936,13 +1882,12 @@ export default function AdminDashboard() {
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
                     <input
                       type="text"
                       placeholder="Search editors by name, email or ID..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-9 pr-4 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
+                      className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3.5 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
                     />
                   </div>
 
@@ -2014,11 +1959,10 @@ export default function AdminDashboard() {
                                     </div>
                                   )}
                                   <div className="min-w-0">
-                                    <div className="font-semibold flex items-center gap-1.5 truncate">
+                                    <div className="font-semibold truncate">
                                       <span className={u.isExcluded ? 'text-zinc-400 line-through' : 'text-zinc-100'}>
                                         {u.name}
                                       </span>
-                                      {isUserAdmin && <Crown size={11} className="text-purple-400 shrink-0" />}
                                     </div>
                                     <div className="text-[11px] text-zinc-400 truncate">{u.email || 'No email associated'}</div>
                                     <div className="text-[9px] font-mono text-zinc-600 truncate">ID: {u.id.slice(0, 16)}...</div>
@@ -2050,17 +1994,7 @@ export default function AdminDashboard() {
                                       : 'bg-purple-500/10 hover:bg-white/10 text-purple-300 hover:text-white border-purple-500/20'
                                   }`}
                                 >
-                                  {u.isExcluded ? (
-                                    <>
-                                      <UserPlus size={12} />
-                                      <span>Include</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Check size={12} className="text-purple-400" />
-                                      <span>Included</span>
-                                    </>
-                                  )}
+                                  {u.isExcluded ? 'Include' : 'Included'}
                                 </button>
                               </td>
                               <td className="px-4 py-3.5 whitespace-nowrap">
@@ -2090,28 +2024,22 @@ export default function AdminDashboard() {
             <div className="space-y-6">
               {/* Header Banner */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0e0e11] p-5 border border-white/[0.08] shadow-xl">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
-                    <Trophy size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                      Most Active Editors Leaderboard
-                      <span className="text-[10px] font-mono px-2 py-0.5 bg-purple-950/60 border border-purple-500/30 text-purple-300">
-                        Live Activity Ranking
-                      </span>
-                    </h2>
-                    <p className="text-xs text-zinc-400">
-                      Ranked by composite score: retention lifespan (joined vs last active), session creations, notes left, and recency multipliers.
-                    </p>
-                  </div>
+                <div>
+                  <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                    Most Active Editors Leaderboard
+                    <span className="text-[10px] font-mono px-2 py-0.5 bg-purple-950/60 border border-purple-500/30 text-purple-300">
+                      Live Activity Ranking
+                    </span>
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Ranked by composite score: retention lifespan (joined vs last active), session creations, notes left, and recency multipliers.
+                  </p>
                 </div>
 
                 {/* Top Quick Badges */}
                 <div className="flex items-center gap-2">
-                  <div className="text-xs font-mono text-purple-300 bg-purple-950/40 border border-purple-500/30 px-3 py-1.5 flex items-center gap-2">
-                    <Flame size={13} className="text-purple-400 animate-pulse" />
-                    <span>{stats.topActiveUsers.length} Champions on Podium</span>
+                  <div className="text-xs font-mono text-purple-300 bg-purple-950/40 border border-purple-500/30 px-3 py-1.5">
+                    {stats.topActiveUsers.length} Champions on Podium
                   </div>
                 </div>
               </div>
@@ -2119,20 +2047,18 @@ export default function AdminDashboard() {
               {/* Controls Bar: Search & Multi-Criteria Ordering */}
               <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#0e0e11] p-4 border border-white/[0.08]">
                 <div className="relative flex-1 max-w-md">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
                   <input
                     type="text"
                     placeholder="Search editors by name, email or ID..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-[#141417] border border-white/[0.08] rounded-lg pl-9 pr-4 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
+                    className="w-full bg-[#141417] border border-white/[0.08] rounded-lg px-3.5 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-purple-500/50"
                   />
                 </div>
 
                 {/* Ordering & Sort Dropdown */}
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-zinc-400 whitespace-nowrap font-medium flex items-center gap-1.5">
-                    <Filter size={12} className="text-purple-400" />
+                  <span className="text-xs text-zinc-400 whitespace-nowrap font-medium">
                     Order By:
                   </span>
                   <select
@@ -2157,9 +2083,8 @@ export default function AdminDashboard() {
                 <div className="xl:col-span-7 space-y-4">
                   <div className="bg-[#0e0e11] border border-white/[0.08] overflow-hidden shadow-xl">
                     <div className="p-3 border-b border-white/[0.08] flex items-center justify-between bg-[#141417]">
-                      <div className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
-                        <Users size={13} className="text-purple-400" />
-                        <span>All Ranked Editors Directory</span>
+                      <div className="text-xs font-bold text-zinc-200">
+                        All Ranked Editors Directory
                       </div>
                       <span className="text-[10px] font-mono text-zinc-400">
                         Showing {filteredUsers.filter(u => !u.isExcluded).length} of {stats.totalUsers} active editors
@@ -2188,7 +2113,6 @@ export default function AdminDashboard() {
                             </tr>
                           ) : (
                             filteredUsers.filter(u => !u.isExcluded).map((u, idx) => {
-                              const isUserAdmin = u.email && isAdmin(u.email);
                               const rankIcon = null;
                               return (
                                 <tr key={u.id} className="hover:bg-white/[0.02] transition-colors">
@@ -2207,9 +2131,8 @@ export default function AdminDashboard() {
                                       >
                                         {rankIcon || `#${idx + 1}`}
                                       </span>
-                                      <div className="font-mono font-bold text-purple-300 flex items-center gap-1">
-                                        <Flame size={11} className="text-purple-400" />
-                                        <span>{u.activityScore} pts</span>
+                                      <div className="font-mono font-bold text-purple-300">
+                                        {u.activityScore} pts
                                       </div>
                                     </div>
                                   </td>
@@ -2227,9 +2150,8 @@ export default function AdminDashboard() {
                                         </div>
                                       )}
                                       <div className="min-w-0">
-                                        <div className="font-semibold text-zinc-100 truncate flex items-center gap-1">
-                                          <span>{u.name}</span>
-                                          {isUserAdmin && <Crown size={11} className="text-purple-400 shrink-0" />}
+                                        <div className="font-semibold text-zinc-100 truncate">
+                                          {u.name}
                                         </div>
                                         <div className="text-[10px] text-zinc-400 truncate">{u.email}</div>
                                       </div>
@@ -2266,9 +2188,8 @@ export default function AdminDashboard() {
                 <div className="xl:col-span-5 space-y-4">
                   <div className="bg-[#0e0e11] border border-white/[0.08] p-4 space-y-3 shadow-xl">
                     <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-200">
-                        <Trophy size={14} className="text-purple-400" />
-                        <span>Ranked Editors Cards Feed</span>
+                      <div className="text-xs font-bold text-zinc-200">
+                        Ranked Editors Cards Feed
                       </div>
                       <span className="text-[9px] font-mono text-purple-400 bg-purple-950/30 px-2 py-0.5 border border-purple-500/20">
                         {filteredUsers.filter(u => !u.isExcluded).length} Editors • Scrollable
@@ -2334,9 +2255,8 @@ export default function AdminDashboard() {
                                   </div>
                                 )}
                                 <div className="min-w-0 flex-1">
-                                  <div className="font-semibold text-zinc-100 text-[11px] truncate flex items-center gap-1">
-                                    <span>{user.name}</span>
-                                    {user.email && isAdmin(user.email) && <Crown size={10} className="text-purple-400 shrink-0" />}
+                                  <div className="font-semibold text-zinc-100 text-[11px] truncate">
+                                    {user.name}
                                   </div>
                                   <div className="text-[10px] text-zinc-400 truncate">{user.email || 'No email'}</div>
                                   <div className="text-[9px] text-zinc-500 font-mono">
@@ -2347,12 +2267,10 @@ export default function AdminDashboard() {
 
                               {/* Score pill */}
                               <div className="mb-2 px-2 py-1 bg-[#141417] border border-white/[0.08] flex items-center justify-between text-xs">
-                                <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                                  <Zap size={10} className="text-purple-400" />
+                                <span className="text-[10px] text-zinc-400">
                                   Score:
                                 </span>
-                                <span className="font-bold font-mono text-purple-400 flex items-center gap-1 text-xs">
-                                  <Flame size={11} className="text-purple-500" />
+                                <span className="font-bold font-mono text-purple-400 text-xs">
                                   {user.activityScore.toLocaleString()} pts
                                 </span>
                               </div>
@@ -2389,9 +2307,8 @@ export default function AdminDashboard() {
 
                   {/* Formula breakdown card */}
                   <div className="bg-[#0e0e11] border border-white/[0.08] p-3.5 space-y-2 text-xs shadow-xl">
-                    <div className="text-[11px] font-semibold text-purple-300 flex items-center gap-1.5">
-                      <Activity size={13} />
-                      <span>Ranking Formula Parameters</span>
+                    <div className="text-[11px] font-semibold text-purple-300">
+                      Ranking Formula Parameters
                     </div>
                     <div className="p-2 bg-[#141417] border border-white/[0.08] text-[10px] font-mono text-zinc-300 space-y-1">
                       <div className="text-purple-300 font-semibold">• Sessions Weight: 35 pts / room created</div>
@@ -2414,10 +2331,7 @@ export default function AdminDashboard() {
               {/* Feedback toast notification */}
               {emailCopiedFeedback && (
                 <div className="p-3 bg-purple-500/10 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center justify-between animate-in fade-in duration-200">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle size={14} className="text-purple-400" />
-                    <span>{emailCopiedFeedback}</span>
-                  </div>
+                  <span>{emailCopiedFeedback}</span>
                   <button onClick={() => setEmailCopiedFeedback(null)} className="text-purple-400 hover:text-white"><X size={14} /></button>
                 </div>
               )}
@@ -2425,56 +2339,41 @@ export default function AdminDashboard() {
               {/* Top Action Bar & Stat Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {/* 1. Reachable User Emails */}
-                <div className="bg-[#0e0e11] border border-white/[0.08] p-4 flex items-center justify-between shadow-xl">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total User Emails</div>
-                    <div className="text-xl font-bold text-white mt-1 font-mono">{usersWithEmail.length}</div>
-                    <div className="text-[10px] text-purple-400 mt-0.5">Synced Supabase Auth</div>
-                  </div>
-                  <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 flex items-center justify-center">
-                    <Mail size={18} />
-                  </div>
+                <div className="bg-[#0e0e11] border border-white/[0.08] p-4 shadow-xl">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total User Emails</div>
+                  <div className="text-xl font-bold text-white mt-1 font-mono">{usersWithEmail.length}</div>
+                  <div className="text-[10px] text-purple-400 mt-0.5">Synced Supabase Auth</div>
                 </div>
 
                 {/* 2. New & Unmailed Users (Special Highlight) */}
                 <div
                   onClick={() => setEmailFilter('unmailed')}
-                  className={`border p-4 flex items-center justify-between shadow-xl cursor-pointer transition-all ${
+                  className={`border p-4 shadow-xl cursor-pointer transition-all ${
                     emailFilter === 'unmailed'
                       ? 'bg-purple-950/30 border-purple-500/60 ring-1 ring-purple-500/30'
                       : 'bg-[#0e0e11] border-purple-500/30 hover:border-purple-500/50'
                   }`}
                 >
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
-                      <span>New & Unmailed</span>
-                    </div>
-                    <div className="text-xl font-bold text-purple-200 mt-1 font-mono">
-                      {unmailedUsersCount}
-                    </div>
-                    <div className="text-[10px] text-purple-400/80 mt-0.5">
-                      Never received any email
-                    </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
+                    <span>New & Unmailed</span>
                   </div>
-                  <div className="w-10 h-10 rounded-lg bg-purple-950/50 border border-purple-500/40 text-purple-300 flex items-center justify-center">
-                    <Sparkles size={18} />
+                  <div className="text-xl font-bold text-purple-200 mt-1 font-mono">
+                    {unmailedUsersCount}
+                  </div>
+                  <div className="text-[10px] text-purple-400/80 mt-0.5">
+                    Never received any email
                   </div>
                 </div>
 
                 {/* 3. Selected Recipients */}
-                <div className="bg-[#0e0e11] border border-white/[0.08] p-4 flex items-center justify-between shadow-xl">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Target Recipients</div>
-                    <div className="text-xl font-bold text-white mt-1 font-mono">
-                      {selectedEmailUserIds.size > 0 ? selectedEmailUserIds.size : filteredEmailUsers.length}
-                    </div>
-                    <div className="text-[10px] text-zinc-400 mt-0.5">
-                      {selectedEmailUserIds.size > 0 ? 'Custom checked batch' : `Active tab (${emailFilter})`}
-                    </div>
+                <div className="bg-[#0e0e11] border border-white/[0.08] p-4 shadow-xl">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Target Recipients</div>
+                  <div className="text-xl font-bold text-white mt-1 font-mono">
+                    {selectedEmailUserIds.size > 0 ? selectedEmailUserIds.size : filteredEmailUsers.length}
                   </div>
-                  <div className="w-10 h-10 rounded-lg bg-purple-950/40 border border-purple-500/30 text-purple-300 flex items-center justify-center">
-                    <Users size={18} />
+                  <div className="text-[10px] text-zinc-400 mt-0.5">
+                    {selectedEmailUserIds.size > 0 ? 'Custom checked batch' : `Active tab (${emailFilter})`}
                   </div>
                 </div>
 
@@ -2491,29 +2390,26 @@ export default function AdminDashboard() {
                           setEmailFilter('unmailed');
                           handleOpenComposer('all');
                         }}
-                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
+                        className="flex-1 flex items-center justify-center px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
                         title="Mail all unmailed users at once"
                       >
-                        <Sparkles size={12} />
-                        <span>Mail Unmailed ({unmailedUsersCount})</span>
+                        Mail Unmailed ({unmailedUsersCount})
                       </button>
                     ) : (
                       <button
                         onClick={() => handleOpenComposer('all')}
-                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white hover:bg-zinc-200 text-black text-xs font-bold transition-all shadow-sm cursor-pointer"
+                        className="flex-1 flex items-center justify-center px-3 py-1.5 bg-white hover:bg-zinc-200 text-black text-xs font-bold transition-all shadow-sm cursor-pointer"
                         title="Mail all users in view at once"
                       >
-                        <Send size={12} />
-                        <span>Mail All</span>
+                        Mail All
                       </button>
                     )}
                     <button
                       onClick={() => handleCopyEmails(filteredEmailUsers.map(u => u.email), 'user emails')}
-                      className="px-3 py-1.5 bg-[#141417] hover:bg-white/10 text-zinc-300 hover:text-white border border-white/[0.08] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-[#141417] hover:bg-white/10 text-zinc-300 hover:text-white border border-white/[0.08] text-xs font-semibold transition-colors cursor-pointer"
                       title="Copy all currently filtered emails to clipboard"
                     >
-                      <Copy size={12} />
-                      <span>Copy</span>
+                      Copy
                     </button>
                   </div>
                 </div>
@@ -2525,7 +2421,6 @@ export default function AdminDashboard() {
                 <div className="p-4 border-b border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[#141417]">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-bold text-white tracking-tight flex items-center gap-1.5">
-                      <Mail size={14} className="text-purple-400" />
                       <span>Email Directory</span>
                       <span className="text-zinc-500 font-normal">({filteredEmailUsers.length})</span>
                     </span>
@@ -2560,14 +2455,13 @@ export default function AdminDashboard() {
 
                       <button
                         onClick={() => setEmailFilter('mailed')}
-                        className={`px-2.5 py-1 text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                        className={`px-2.5 py-1 text-[11px] font-semibold border transition-all cursor-pointer ${
                           emailFilter === 'mailed'
                             ? 'bg-purple-950/60 text-purple-200 border-purple-500/50'
                             : 'bg-black/40 text-zinc-400 border-white/[0.08] hover:text-zinc-200'
                         }`}
                       >
-                        <Check size={11} className="text-purple-400" />
-                        <span>Mailed ({mailedUsersCount})</span>
+                        Mailed ({mailedUsersCount})
                       </button>
 
                       {['active', 'excluded', 'google', 'email'].map((tabKey) => (
@@ -2587,11 +2481,10 @@ export default function AdminDashboard() {
                       {stats.totalExcluded > 0 && (
                         <button
                           onClick={handleIncludeAllUsers}
-                          className="px-2 py-0.5 text-[11px] font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition-colors cursor-pointer flex items-center gap-1"
+                          className="px-2 py-0.5 text-[11px] font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition-colors cursor-pointer"
                           title="Include all excluded users"
                         >
-                          <UserPlus size={11} />
-                          <span>Include All ({stats.totalExcluded})</span>
+                          Include All ({stats.totalExcluded})
                         </button>
                       )}
                     </div>
@@ -2602,19 +2495,17 @@ export default function AdminDashboard() {
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => handleOpenComposer('selected')}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                          className="flex items-center px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition-colors cursor-pointer"
                         >
-                          <Send size={12} />
-                          <span>Mail Selected ({selectedEmailUserIds.size})</span>
+                          Mail Selected ({selectedEmailUserIds.size})
                         </button>
 
                         <button
                           onClick={handleMarkSelectedAsMailed}
-                          className="flex items-center gap-1 px-2.5 py-1.5 bg-purple-950/50 hover:bg-purple-900/60 text-purple-300 border border-purple-500/30 text-xs font-medium transition-colors cursor-pointer"
+                          className="flex items-center px-2.5 py-1.5 bg-purple-950/50 hover:bg-purple-900/60 text-purple-300 border border-purple-500/30 text-xs font-medium transition-colors cursor-pointer"
                           title="Mark selected users as mailed"
                         >
-                          <Check size={12} />
-                          <span>Mark Mailed</span>
+                          Mark Mailed
                         </button>
 
                         <button
@@ -2629,14 +2520,11 @@ export default function AdminDashboard() {
 
                     <button
                       onClick={() => handleOpenComposer('all')}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-zinc-200 text-black text-xs font-bold transition-colors cursor-pointer"
+                      className="flex items-center px-3 py-1.5 bg-white hover:bg-zinc-200 text-black text-xs font-bold transition-colors cursor-pointer"
                     >
-                      <Send size={12} />
-                      <span>
-                        {emailFilter === 'unmailed'
-                          ? `Mail Unmailed (${filteredEmailUsers.length})`
-                          : `Mail All (${filteredEmailUsers.length})`}
-                      </span>
+                      {emailFilter === 'unmailed'
+                        ? `Mail Unmailed (${filteredEmailUsers.length})`
+                        : `Mail All (${filteredEmailUsers.length})`}
                     </button>
                   </div>
                 </div>
@@ -2707,9 +2595,8 @@ export default function AdminDashboard() {
                                     </div>
                                   )}
                                   <div className="min-w-0">
-                                    <div className="font-semibold text-white truncate flex items-center gap-1.5">
-                                      <span>{u.name || 'Anonymous User'}</span>
-                                      {isAdmin(u.email) && <Crown size={11} className="text-purple-400 shrink-0" />}
+                                    <div className="font-semibold text-white truncate">
+                                      {u.name || 'Anonymous User'}
                                     </div>
                                     <div className="text-[10px] text-zinc-500 font-mono truncate">ID: {u.id.slice(0, 12)}...</div>
                                   </div>
@@ -2733,17 +2620,15 @@ export default function AdminDashboard() {
                                 {u.isMailed ? (
                                   <div className="flex items-center gap-1.5">
                                     <span
-                                      className="px-2 py-0.5 text-[10px] font-semibold bg-purple-500/10 text-purple-300 border border-purple-500/30 flex items-center gap-1"
+                                      className="px-2 py-0.5 text-[10px] font-semibold bg-purple-500/10 text-purple-300 border border-purple-500/30"
                                       title={u.mailedAt ? `Mailed on ${dayjs(u.mailedAt).format('YYYY-MM-DD HH:mm')}` : 'Mailed'}
                                     >
-                                      <Check size={10} className="text-purple-400" />
-                                      <span>Mailed {u.mailedAt ? dayjs(u.mailedAt).fromNow() : ''}</span>
+                                      Mailed {u.mailedAt ? dayjs(u.mailedAt).fromNow() : ''}
                                     </span>
                                   </div>
                                 ) : (
-                                  <span className="px-2 py-0.5 text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/40 flex items-center gap-1 w-fit">
-                                    <Sparkles size={10} className="text-purple-400" />
-                                    <span>Never Mailed</span>
+                                  <span className="px-2 py-0.5 text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/40 w-fit inline-block">
+                                    Never Mailed
                                   </span>
                                 )}
                               </td>
@@ -2765,11 +2650,10 @@ export default function AdminDashboard() {
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
                                     onClick={() => handleOpenComposer('single', u)}
-                                    className="flex items-center gap-1 px-2.5 py-1 bg-purple-500/10 hover:bg-purple-900/80 text-purple-200 border border-purple-500/40 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-sm hover:scale-[1.02]"
+                                    className="px-2.5 py-1 bg-purple-500/10 hover:bg-purple-900/80 text-purple-200 border border-purple-500/40 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-sm hover:scale-[1.02]"
                                     title={`Send email to ${u.email}`}
                                   >
-                                    <Mail size={12} className="text-purple-400" />
-                                    <span>Mail</span>
+                                    Mail
                                   </button>
                                   <button
                                     onClick={() => handleToggleMarkMailed(u)}
@@ -2806,26 +2690,21 @@ export default function AdminDashboard() {
                   <div className="bg-[#0e0e11] border border-white/[0.08] rounded-lg p-5 sm:p-6 w-full max-w-2xl shadow-2xl relative animate-in fade-in duration-200 max-h-[90vh] flex flex-col">
                     {/* Modal Header */}
                     <div className="flex items-center justify-between pb-3 border-b border-white/[0.08] shrink-0">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/40 text-purple-300 flex items-center justify-center">
-                          <Mail size={16} />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-white tracking-tight">
-                            {composerMode === 'single'
-                              ? `Send Email to ${singleTargetUser?.name || 'User'}`
-                              : composerMode === 'selected'
-                              ? `Mail Selected Recipients (${selectedEmailUserIds.size})`
-                              : `Broadcast to Users (${filteredEmailUsers.length})`}
-                          </h3>
-                          <p className="text-[11px] text-zinc-400">
-                            {composerMode === 'single'
-                              ? singleTargetUser?.email
-                              : `Opens your email client with ${
-                                  composerMode === 'selected' ? selectedEmailUserIds.size : filteredEmailUsers.length
-                                } recipient emails in BCC`}
-                          </p>
-                        </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white tracking-tight">
+                          {composerMode === 'single'
+                            ? `Send Email to ${singleTargetUser?.name || 'User'}`
+                            : composerMode === 'selected'
+                            ? `Mail Selected Recipients (${selectedEmailUserIds.size})`
+                            : `Broadcast to Users (${filteredEmailUsers.length})`}
+                        </h3>
+                        <p className="text-[11px] text-zinc-400">
+                          {composerMode === 'single'
+                            ? singleTargetUser?.email
+                            : `Opens your email client with ${
+                                composerMode === 'selected' ? selectedEmailUserIds.size : filteredEmailUsers.length
+                              } recipient emails in BCC`}
+                        </p>
                       </div>
                       <button
                         onClick={() => setEmailComposerOpen(false)}
@@ -2917,10 +2796,9 @@ export default function AdminDashboard() {
                               : filteredEmailUsers.map(u => u.email);
                           handleCopyEmails(list.filter(Boolean), 'recipients');
                         }}
-                        className="w-full sm:w-auto px-3 py-2 bg-[#141417] hover:bg-white/10 text-zinc-300 hover:text-white border border-white/[0.08] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full sm:w-auto px-3 py-2 bg-[#141417] hover:bg-white/10 text-zinc-300 hover:text-white border border-white/[0.08] text-xs font-semibold transition-colors cursor-pointer"
                       >
-                        <Copy size={13} />
-                        <span>Copy Email List</span>
+                        Copy Email List
                       </button>
 
                       <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap justify-end">
@@ -2935,21 +2813,19 @@ export default function AdminDashboard() {
                         <button
                           type="button"
                           onClick={handleLaunchEmailClient}
-                          className="px-3.5 py-2 bg-[#1b172a] hover:bg-white/[0.08] text-purple-200 border border-purple-500/40 font-semibold text-xs rounded-lg transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="px-3.5 py-2 bg-[#1b172a] hover:bg-white/[0.08] text-purple-200 border border-purple-500/40 font-semibold text-xs rounded-lg transition-all shadow-sm cursor-pointer"
                           title="Open default system mail client (Apple Mail, Thunderbird, Outlook)"
                         >
-                          <Mail size={13} />
-                          <span>Default Mail App</span>
+                          Default Mail App
                         </button>
 
                         <button
                           type="button"
                           onClick={handleLaunchGmailWeb}
-                          className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-bold text-xs rounded-lg transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer hover:scale-[1.02]"
+                          className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-bold text-xs rounded-lg transition-all shadow-sm cursor-pointer hover:scale-[1.02]"
                           title="Open in Gmail Web in a new browser tab"
                         >
-                          <Send size={13} />
-                          <span>Open in Gmail</span>
+                          Open in Gmail
                         </button>
                       </div>
                     </div>
@@ -3013,7 +2889,7 @@ export default function AdminDashboard() {
                           <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
                             isPrimary ? 'bg-purple-900/60 text-purple-200 border border-purple-400/40' : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
                           }`}>
-                            {isPrimary ? <Crown size={14} className="text-purple-400" /> : <UserCheck size={14} />}
+                            {(email || 'A').slice(0, 1).toUpperCase()}
                           </div>
                           <div className="min-w-0">
                             <div className="font-semibold text-zinc-100 truncate">{email}</div>
@@ -3047,6 +2923,196 @@ export default function AdminDashboard() {
           {activeTab === 'analytics' && (
             <div className="space-y-6">
               <AnalyticsCharts rooms={rooms} comments={comments} />
+            </div>
+          )}
+
+          {/* TAB 6: USER REPORTS */}
+          {activeTab === 'reports' && (
+            <div className="space-y-6">
+              <div className="bg-[#0e0e11] border border-white/[0.08] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-bold text-white">User Reports & Issue Submissions</h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Reports submitted from the Dashboard &ldquo;What&apos;s New&rdquo; tab across all users.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { id: 'all', label: `All (${reports.length})` },
+                    { id: 'open', label: `Open (${reports.filter(r => r.status === 'open').length})` },
+                    { id: 'in_review', label: `In Review (${reports.filter(r => r.status === 'in_review').length})` },
+                    { id: 'resolved', label: `Resolved (${reports.filter(r => r.status === 'resolved').length})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setReportStatusFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        reportStatusFilter === f.id
+                          ? 'bg-white text-zinc-950 font-semibold'
+                          : 'bg-[#141417] text-zinc-400 hover:text-white border border-white/[0.08]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {reports
+                .filter((r) => (reportStatusFilter === 'all' ? true : r.status === reportStatusFilter))
+                .filter((r) => {
+                  if (!searchQuery.trim()) return true;
+                  const q = searchQuery.toLowerCase();
+                  return (
+                    (r.title || '').toLowerCase().includes(q) ||
+                    (r.description || '').toLowerCase().includes(q) ||
+                    (r.reporterEmail || '').toLowerCase().includes(q) ||
+                    (r.reporterName || '').toLowerCase().includes(q)
+                  );
+                }).length === 0 ? (
+                <div className="bg-[#0e0e11] border border-white/[0.08] rounded-xl p-12 text-center">
+                  <p className="text-sm font-semibold text-zinc-300">No reports found</p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Reports submitted via the &ldquo;Report Something&rdquo; button will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {reports
+                    .filter((r) => (reportStatusFilter === 'all' ? true : r.status === reportStatusFilter))
+                    .filter((r) => {
+                      if (!searchQuery.trim()) return true;
+                      const q = searchQuery.toLowerCase();
+                      return (
+                        (r.title || '').toLowerCase().includes(q) ||
+                        (r.description || '').toLowerCase().includes(q) ||
+                        (r.reporterEmail || '').toLowerCase().includes(q) ||
+                        (r.reporterName || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="bg-[#0e0e11] border border-white/[0.08] rounded-xl p-5 space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                              {rep.category}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${
+                                rep.status === 'resolved'
+                                  ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                                  : rep.status === 'in_review'
+                                  ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                                  : 'bg-zinc-500/10 text-zinc-300 border-zinc-500/30'
+                              }`}
+                            >
+                              {rep.status === 'in_review'
+                                ? 'In Review'
+                                : rep.status === 'resolved'
+                                ? 'Resolved'
+                                : 'Open'}
+                            </span>
+                            <span className="text-xs text-zinc-400 font-mono">
+                              {rep.createdAt ? dayjs(rep.createdAt).format('MMM D, YYYY · h:mm A') : ''}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {rep.status !== 'in_review' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextMap = await updateReportStatus(
+                                    rep.id,
+                                    'in_review',
+                                    user?.id,
+                                    reportStatuses
+                                  );
+                                  setReportStatuses(nextMap);
+                                  setReports((prev) =>
+                                    prev.map((item) =>
+                                      item.id === rep.id ? { ...item, status: 'in_review' } : item
+                                    )
+                                  );
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#141417] hover:bg-white/10 text-zinc-300 border border-white/[0.08] cursor-pointer"
+                              >
+                                Mark In Review
+                              </button>
+                            )}
+                            {rep.status !== 'resolved' ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextMap = await updateReportStatus(
+                                    rep.id,
+                                    'resolved',
+                                    user?.id,
+                                    reportStatuses
+                                  );
+                                  setReportStatuses(nextMap);
+                                  setReports((prev) =>
+                                    prev.map((item) =>
+                                      item.id === rep.id ? { ...item, status: 'resolved' } : item
+                                    )
+                                  );
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white hover:bg-zinc-200 text-zinc-950 cursor-pointer"
+                              >
+                                Mark Resolved
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextMap = await updateReportStatus(
+                                    rep.id,
+                                    'open',
+                                    user?.id,
+                                    reportStatuses
+                                  );
+                                  setReportStatuses(nextMap);
+                                  setReports((prev) =>
+                                    prev.map((item) =>
+                                      item.id === rep.id ? { ...item, status: 'open' } : item
+                                    )
+                                  );
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#141417] hover:bg-white/10 text-zinc-300 border border-white/[0.08] cursor-pointer"
+                              >
+                                Reopen
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <h3 className="text-sm font-semibold text-white">{rep.title}</h3>
+                          <p className="text-xs text-zinc-300 mt-1 whitespace-pre-wrap leading-relaxed">
+                            {rep.description}
+                          </p>
+                        </div>
+
+                        <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-500 font-mono">
+                          <span>
+                            Reporter: <strong className="text-zinc-300">{rep.reporterName}</strong>
+                            {rep.reporterEmail ? ` (${rep.reporterEmail})` : ''}
+                          </span>
+                          {rep.userAgent && (
+                            <span className="truncate max-w-md" title={rep.userAgent}>
+                              UA: {rep.userAgent}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           )}
         </main>

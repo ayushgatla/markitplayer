@@ -4,7 +4,7 @@ import AnnotationCanvas from './AnnotationCanvas';
 import CompareVersionSelector from './CompareVersionSelector';
 import { useDriveStreamUrl } from '../hooks/useDriveStreamUrl';
 import { parseComment } from '../utils/commentHelper';
-import { Columns2, SplitSquareHorizontal, AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 /**
  * Single pane inside ComparisonStage: resolves its own Drive/YouTube stream URL,
@@ -559,28 +559,26 @@ export const ComparisonStage = forwardRef(
           <button
             type="button"
             onClick={() => setLayoutMode('side-by-side')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
               layoutMode === 'side-by-side'
                 ? 'bg-purple-600 text-white'
                 : 'text-zinc-400 hover:text-white'
             }`}
             title="Side-by-side comparison"
           >
-            <Columns2 size={12} />
-            <span className="hidden sm:inline">Side by Side</span>
+            Side by Side
           </button>
           <button
             type="button"
             onClick={() => setLayoutMode('wipe')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
               layoutMode === 'wipe'
                 ? 'bg-purple-600 text-white'
                 : 'text-zinc-400 hover:text-white'
             }`}
             title="Split-screen wipe slider"
           >
-            <SplitSquareHorizontal size={12} />
-            <span className="hidden sm:inline">Wipe</span>
+            Wipe
           </button>
         </div>
 

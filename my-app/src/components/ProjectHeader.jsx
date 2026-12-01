@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Film, Share2, Edit2, UserPlus, Check, ArrowLeft, Columns2 } from 'lucide-react';
+import { Edit2, ArrowLeft } from 'lucide-react';
 import VersionDropdown from './VersionDropdown';
 import { getActiveVideoUrl, detectPlatform, parseVideoData } from '../utils/versionHelper';
 
@@ -73,11 +73,10 @@ export const ProjectHeader = ({
           <button
             type="button"
             onClick={onToggleCompareMode}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium shrink-0 shadow-sm transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium shrink-0 shadow-sm transition-colors cursor-pointer"
             title="Exit comparison mode"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Exit comparison mode</span>
+            ← Exit comparison mode
           </button>
         ) : !isClient ? (
           <button
@@ -96,7 +95,7 @@ export const ProjectHeader = ({
             ) : isInstagram ? (
               <img src="/instagram.png" alt="Instagram" className="w-4 h-4 object-contain" />
             ) : (
-              <Film size={15} className="text-zinc-400" />
+              <span className="text-[10px] font-mono text-zinc-400">VID</span>
             )}
           </div>
         )}
@@ -140,11 +139,10 @@ export const ProjectHeader = ({
           <button
             type="button"
             onClick={onToggleCompareMode}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-900/90 hover:bg-purple-600/20 text-zinc-200 hover:text-purple-200 border border-white/[0.08] hover:border-purple-500/40 transition-colors cursor-pointer shadow-sm shrink-0"
+            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-900/90 hover:bg-purple-600/20 text-zinc-200 hover:text-purple-200 border border-white/[0.08] hover:border-purple-500/40 transition-colors cursor-pointer shadow-sm shrink-0"
             title="Compare two video versions side-by-side"
           >
-            <Columns2 size={13} className="text-purple-400" />
-            <span className="hidden sm:inline">Compare</span>
+            Compare
           </button>
         )}
       </div>
@@ -177,10 +175,9 @@ export const ProjectHeader = ({
             <button
               onClick={handleCopyClientLink}
               title={copied ? "Link copied!" : "Copy client invite link"}
-              className="flex items-center gap-1.5 sm:gap-2 text-xs text-zinc-900 font-semibold transition-all bg-white hover:bg-zinc-200 px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm shrink-0 cursor-pointer active:scale-95"
+              className="text-xs text-zinc-900 font-semibold transition-all bg-white hover:bg-zinc-200 px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm shrink-0 cursor-pointer active:scale-95"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-purple-600 font-bold" /> : <UserPlus className="w-3.5 h-3.5 text-zinc-900" />}
-              <span className="hidden sm:inline">{copied ? 'Copied Link' : 'Add Client'}</span>
+              {copied ? 'Copied Link' : 'Add Client'}
             </button>
           </>
         )}

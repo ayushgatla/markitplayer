@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { Link } from 'lucide-react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const polarToCartesian = (centerX, centerY, radius, angleInDegrees) => {
@@ -28,7 +27,7 @@ const describeWedge = (x, y, innerRadius, outerRadius, startAngle, endAngle) => 
 };
 
 const STATS = [
-  { label: 'One review link', value: <div className="flex items-center gap-1 justify-center">1 <Link className="w-5 h-5 md:w-6 md:h-6" strokeWidth={3} /></div> },
+  { label: 'One review link', value: '1' },
   { label: 'Storage Cost (Your drive)', value: '0$' },
   { label: 'Client Portals on Pro', value: '∞' },
   { label: 'Fewer Revision Rounds', value: '60%' },
