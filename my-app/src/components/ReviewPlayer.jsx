@@ -176,16 +176,87 @@ export const ReviewPlayer = ({
     const match = videoUrl.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([-\w]+)/);
     if (match && match[1]) {
       driveFileId = match[1];
-      // Stream via Cloudflare Worker Edge Proxy (Global Anycast Edge Cache + $0 Egress)
-      initialUrl = `${baseUrl}/api/video/${driveFileId}`;
       fallbackProxyUrl = `https://drive.usercontent.google.com/download?id=${driveFileId}&export=download&confirm=t`;
     }
   } else if (isInstagram) {
     initialUrl = `${baseUrl}/api/instagram?url=${encodeURIComponent(videoUrl)}`;
   }
 
+  const [resolvedDriveUrl, setResolvedDriveUrl] = useState(null);
+  const [tokenRetryNonce, setTokenRetryNonce] = useState(0);
   const [hasFallenBack, setHasFallenBack] = useState(false);
   const [streamError, setStreamError] = useState(null);
+
+  useEffect(() => {
+    if (!isDrive || !driveFileId) {
+      setResolvedDriveUrl(null);
+      return;
+    }
+
+    let cancelled = false;
+    const roomQuery = roomId ? `?roomId=${encodeURIComponent(roomId)}` : '';
+    const roomFallbackUrl = `${baseUrl}/api/video/${driveFileId}${roomQuery}`;
+
+    async function resolveSignedDriveUrl() {
+      if (!roomId) {
+        if (!cancelled) setResolvedDriveUrl(roomFallbackUrl);
+        return;
+      }
+
+      try {
+        const headers = {};
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          headers.Authorization = `Bearer ${session.access_token}`;
+        }
+
+        const tokenEndpoint = `${baseUrl}/api/playback-token?roomId=${encodeURIComponent(roomId)}&videoId=${encodeURIComponent(driveFileId)}`;
+        const resp = await fetch(tokenEndpoint, { method: 'GET', headers });
+
+        if (cancelled) return;
+
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data?.token) {
+            setResolvedDriveUrl(`${baseUrl}/api/video/${driveFileId}?token=${encodeURIComponent(data.token)}`);
+            return;
+          }
+        }
+
+        // If local Node/Python backend doesn't implement /api/playback-token, or token signing is disabled
+        if (resp.status === 404 || resp.status === 501) {
+          setResolvedDriveUrl(roomFallbackUrl);
+          return;
+        }
+
+        if (resp.status === 401 || resp.status === 403) {
+          setStreamError({
+            isDrive: true,
+            url: rawVideoUrl || videoUrl,
+            fileId: driveFileId
+          });
+          return;
+        }
+
+        setResolvedDriveUrl(roomFallbackUrl);
+      } catch {
+        if (!cancelled) {
+          setResolvedDriveUrl(roomFallbackUrl);
+        }
+      }
+    }
+
+    setResolvedDriveUrl(null);
+    resolveSignedDriveUrl();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDrive, driveFileId, roomId, baseUrl, rawVideoUrl, videoUrl, tokenRetryNonce]);
+
+  if (isDrive && driveFileId) {
+    initialUrl = resolvedDriveUrl;
+  }
 
   const fallbackProxyUrlRef = useRef(fallbackProxyUrl);
   fallbackProxyUrlRef.current = fallbackProxyUrl;
@@ -708,8 +779,11 @@ export const ReviewPlayer = ({
                           setStreamError(null);
                           hasFallenBackRef.current = false;
                           setHasFallenBack(false);
+                          if (isDrive && driveFileId) {
+                            setTokenRetryNonce((n) => n + 1);
+                          }
                           const raw = playerRef.current?.getRawPlayer?.();
-                          if (raw) {
+                          if (raw && initialUrl) {
                             raw.error(null);
                             raw.src({ src: initialUrl, type: 'video/mp4' });
                             raw.load();

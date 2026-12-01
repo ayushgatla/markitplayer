@@ -6,7 +6,8 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test:worker": "node --test tests/cloudflare-worker.test.mjs"
   },
   "dependencies": {
     "@mrnima/instagram-downloader": "^1.0.0",

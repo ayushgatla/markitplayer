@@ -1,0 +1,15 @@
+name = "markit-video-proxy"
+main = "cloudflare-worker.js"
+compatibility_date = "2025-05-01"
+
+[vars]
+# Comma-separated exact origins allowed by CORS
+ALLOWED_ORIGINS = "https://www.blasync.in,https://blasync.in,http://localhost:3000,http://127.0.0.1:3000"
+# Non-secret Supabase project URL and public anon key used to verify room -> video_url access
+SUPABASE_URL = "https://yfhpubzwhrvvyspswizj.supabase.co"
+# Set PLAYBACK_TOKEN_SECRET and SUPABASE_ANON_KEY via `wrangler secret put`
+# PLAYBACK_TOKEN_TTL_SECONDS = "14400"
+# CACHE_TTL_SECONDS = "86400"
+
+[observability]
+enabled = true
