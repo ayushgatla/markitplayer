@@ -6,6 +6,7 @@ import { parseComment } from '../utils/commentHelper';
 
 export const PlayerControls = ({ 
   playerRef, 
+  playerKey = '',
   comments = [], 
   onMarkerClick, 
   isMouseInside, 
@@ -59,7 +60,7 @@ export const PlayerControls = ({
     }, 500);
 
     return () => clearInterval(interval);
-  }, [playerRef]);
+  }, [playerRef, playerKey]);
 
   const togglePlay = () => {
     const player = playerRef.current?.getRawPlayer?.();
@@ -412,18 +413,20 @@ export const PlayerControls = ({
               {/* Right: Actions Responsive */}
               <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0">
                 {/* Draw on Frame Button */}
-                <button 
-                  onClick={onToggleDraw} 
-                  className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 rounded-lg text-xs font-semibold transition-all shrink-0 ${
-                    isDrawingMode 
-                      ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30' 
-                      : 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10'
-                  }`}
-                  title={isDrawingMode ? "Exit Drawing Mode" : "Draw on Video Frame (P)"}
-                >
-                  <Pencil size={13} className={isDrawingMode ? "text-white fill-white" : "text-white"} />
-                  <span className="hidden md:inline">{isDrawingMode ? 'Drawing' : 'Draw'}</span>
-                </button>
+                {onToggleDraw && (
+                  <button 
+                    onClick={onToggleDraw} 
+                    className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 rounded-lg text-xs font-semibold transition-all shrink-0 ${
+                      isDrawingMode 
+                        ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30' 
+                        : 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10'
+                    }`}
+                    title={isDrawingMode ? "Exit Drawing Mode" : "Draw on Video Frame (P)"}
+                  >
+                    <Pencil size={13} className={isDrawingMode ? "text-white fill-white" : "text-white"} />
+                    <span className="hidden md:inline">{isDrawingMode ? 'Drawing' : 'Draw'}</span>
+                  </button>
+                )}
 
                 {/* Toggle Annotations Visibility */}
                 {onToggleAnnotations && (

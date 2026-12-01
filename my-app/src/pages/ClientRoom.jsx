@@ -14,6 +14,7 @@ export default function ClientRoom() {
   const [guestName, setGuestName] = useState('');
   const [isJoined, setIsJoined] = useState(false);
   const [selectedVersionNum, setSelectedVersionNum] = useState(null);
+  const [isCompareMode, setIsCompareMode] = useState(false);
 
   useEffect(() => {
     const savedName = localStorage.getItem(`guestName_${roomId}`);
@@ -110,6 +111,8 @@ export default function ClientRoom() {
         roomId={roomId}
         videoUrl={roomData?.video_url}
         onSwitchVersion={handleSwitchVersion}
+        isCompareMode={isCompareMode}
+        onToggleCompareMode={() => setIsCompareMode((v) => !v)}
       />
       <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[#09090b]">
         {activeVideoUrl ? (
@@ -122,6 +125,8 @@ export default function ClientRoom() {
             guestName={guestName}
             currentVersionNum={currentVersion}
             onSwitchVersion={handleSwitchVersion}
+            isCompareMode={isCompareMode}
+            onToggleCompareMode={() => setIsCompareMode((v) => !v)}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center p-6 bg-[#09090b]">

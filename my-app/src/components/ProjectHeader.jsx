@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Film, Share2, Edit2, UserPlus, Check, ArrowLeft } from 'lucide-react';
+import { Film, Share2, Edit2, UserPlus, Check, ArrowLeft, Columns2 } from 'lucide-react';
 import VersionDropdown from './VersionDropdown';
-import { getActiveVideoUrl, detectPlatform } from '../utils/versionHelper';
+import { getActiveVideoUrl, detectPlatform, parseVideoData } from '../utils/versionHelper';
 
 export const ProjectHeader = ({
   title,
@@ -12,10 +12,14 @@ export const ProjectHeader = ({
   onUpdateLink,
   videoUrl,
   onSwitchVersion,
-  onDeleteVersion
+  onDeleteVersion,
+  isCompareMode = false,
+  onToggleCompareMode
 }) => {
   const navigate = useNavigate();
   const activeUrl = getActiveVideoUrl(videoUrl);
+  const versions = parseVideoData(videoUrl).versions || [];
+  const canCompare = versions.length >= 2 && typeof onToggleCompareMode === 'function';
   const platform = detectPlatform(activeUrl);
   const isYouTube = platform === 'youtube';
   const isDrive = platform === 'drive';
@@ -65,7 +69,17 @@ export const ProjectHeader = ({
   return (
     <header className="h-14 sm:h-16 border-b border-white/[0.08] bg-[#0e0e11] flex items-center justify-between px-2.5 sm:px-6 text-zinc-100 gap-1.5 sm:gap-2 shrink-0">
       <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
-        {!isClient ? (
+        {isCompareMode && canCompare ? (
+          <button
+            type="button"
+            onClick={onToggleCompareMode}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium shrink-0 shadow-sm transition-colors cursor-pointer"
+            title="Exit comparison mode"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Exit comparison mode</span>
+          </button>
+        ) : !isClient ? (
           <button
             onClick={() => navigate('/dashboard')}
             className="w-8 h-8 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-white/[0.08] flex items-center justify-center shrink-0 shadow-sm transition-colors cursor-pointer"
@@ -110,14 +124,29 @@ export const ProjectHeader = ({
           </div>
         )}
 
-        {/* Version Switcher Dropdown */}
-        <VersionDropdown
-          videoUrl={videoUrl}
-          onSwitchVersion={onSwitchVersion}
-          onOpenAddVersion={onUpdateLink}
-          onDeleteVersion={onDeleteVersion}
-          isClient={isClient}
-        />
+        {/* Version Switcher Dropdown (hidden in comparison mode where each pane has its own picker) */}
+        {!isCompareMode && (
+          <VersionDropdown
+            videoUrl={videoUrl}
+            onSwitchVersion={onSwitchVersion}
+            onOpenAddVersion={onUpdateLink}
+            onDeleteVersion={onDeleteVersion}
+            isClient={isClient}
+          />
+        )}
+
+        {/* Compare Versions Toggle */}
+        {!isCompareMode && canCompare && (
+          <button
+            type="button"
+            onClick={onToggleCompareMode}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-900/90 hover:bg-purple-600/20 text-zinc-200 hover:text-purple-200 border border-white/[0.08] hover:border-purple-500/40 transition-colors cursor-pointer shadow-sm shrink-0"
+            title="Compare two video versions side-by-side"
+          >
+            <Columns2 size={13} className="text-purple-400" />
+            <span className="hidden sm:inline">Compare</span>
+          </button>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">

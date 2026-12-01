@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import VideoPlayer from './VideoPlayer';
+import ComparisonStage from './ComparisonStage';
 import TimelineMarkers from './TimelineMarkers';
 import CommentSidebar from './CommentSidebar';
 import PlayerControls from './PlayerControls';
@@ -7,7 +8,9 @@ import AnnotationCanvas from './AnnotationCanvas';
 import DrawingToolbar from './DrawingToolbar';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
+import { useDriveStreamUrl } from '../hooks/useDriveStreamUrl';
 import { extractDrawingFromText, extractRangeFromText } from '../utils/drawingHelper';
+import { parseVideoData } from '../utils/versionHelper';
 import { Pencil, Eye, X, AlertTriangle, ExternalLink, RefreshCw, Play } from 'lucide-react';
 
 const formatTime = (seconds) => {
@@ -32,7 +35,9 @@ export const ReviewPlayer = ({
   currentVersionNum = 1,
   onSwitchVersion,
   onOpenAddVersion,
-  onDeleteVersion
+  onDeleteVersion,
+  isCompareMode = false,
+  onToggleCompareMode
 }) => {
   const playerRef = useRef(null);
   const canvasRef = useRef(null);
@@ -160,114 +165,61 @@ export const ReviewPlayer = ({
     };
   }, [roomId]);
 
-  const isYouTube = videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be');
-  const isDrive = videoUrl.includes('drive.google.com');
-  const isInstagram = videoUrl.includes('instagram.com');
+  const versions = useMemo(
+    () => parseVideoData(rawVideoUrl || videoUrl).versions || [],
+    [rawVideoUrl, videoUrl]
+  );
+  const canCompare = versions.length >= 2;
+  const activeCompareMode = isCompareMode && canCompare;
 
-  const baseUrl = import.meta.env.VITE_BACKEND_URL || (import.meta.env.PROD
-    ? 'https://cool-violet-8f68.ayushgatla.workers.dev'
-    : 'http://localhost:3001');
+  const [compareLeftVer, setCompareLeftVer] = useState(null);
+  const [compareRightVer, setCompareRightVer] = useState(null);
 
-  let initialUrl = videoUrl;
-  let fallbackProxyUrl = null;
-  let driveFileId = null;
+  useEffect(() => {
+    if (!activeCompareMode) return;
+    const rightV =
+      versions.find((v) => v.version === currentVersionNum)?.version ||
+      versions[versions.length - 1]?.version;
+    const otherVersions = versions.filter((v) => v.version !== rightV);
+    const leftV =
+      otherVersions[otherVersions.length - 1]?.version ||
+      versions[0]?.version;
 
-  if (isDrive) {
-    const match = videoUrl.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([-\w]+)/);
-    if (match && match[1]) {
-      driveFileId = match[1];
-      fallbackProxyUrl = `https://drive.usercontent.google.com/download?id=${driveFileId}&export=download&confirm=t`;
-    }
-  } else if (isInstagram) {
-    initialUrl = `${baseUrl}/api/instagram?url=${encodeURIComponent(videoUrl)}`;
-  }
+    setCompareRightVer((prev) =>
+      versions.some((v) => v.version === prev) ? prev : rightV
+    );
+    setCompareLeftVer((prev) =>
+      versions.some((v) => v.version === prev) ? prev : leftV
+    );
+    setIsDrawingMode(false);
+    setActiveCommentDrawing(null);
+  }, [activeCompareMode, versions, currentVersionNum]);
 
-  const [resolvedDriveUrl, setResolvedDriveUrl] = useState(null);
-  const [tokenRetryNonce, setTokenRetryNonce] = useState(0);
-  const [hasFallenBack, setHasFallenBack] = useState(false);
+  const {
+    isYouTube,
+    isDrive,
+    driveFileId,
+    initialUrl,
+    activeStreamUrl,
+    driveFileIdRef,
+    authBlocked,
+    triggerFallback,
+    retry: retryStream,
+  } = useDriveStreamUrl({ videoUrl, roomId });
+
   const [streamError, setStreamError] = useState(null);
 
   useEffect(() => {
-    if (!isDrive || !driveFileId) {
-      setResolvedDriveUrl(null);
-      return;
+    if (authBlocked) {
+      setStreamError({
+        isDrive: true,
+        url: rawVideoUrl || videoUrl,
+        fileId: driveFileId,
+      });
     }
+  }, [authBlocked, rawVideoUrl, videoUrl, driveFileId]);
 
-    let cancelled = false;
-    const roomQuery = roomId ? `?roomId=${encodeURIComponent(roomId)}` : '';
-    const roomFallbackUrl = `${baseUrl}/api/video/${driveFileId}${roomQuery}`;
-
-    async function resolveSignedDriveUrl() {
-      if (!roomId) {
-        if (!cancelled) setResolvedDriveUrl(roomFallbackUrl);
-        return;
-      }
-
-      try {
-        const headers = {};
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.access_token) {
-          headers.Authorization = `Bearer ${session.access_token}`;
-        }
-
-        const tokenEndpoint = `${baseUrl}/api/playback-token?roomId=${encodeURIComponent(roomId)}&videoId=${encodeURIComponent(driveFileId)}`;
-        const resp = await fetch(tokenEndpoint, { method: 'GET', headers });
-
-        if (cancelled) return;
-
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data?.token) {
-            setResolvedDriveUrl(`${baseUrl}/api/video/${driveFileId}?token=${encodeURIComponent(data.token)}`);
-            return;
-          }
-        }
-
-        // If local Node/Python backend doesn't implement /api/playback-token, or token signing is disabled
-        if (resp.status === 404 || resp.status === 501) {
-          setResolvedDriveUrl(roomFallbackUrl);
-          return;
-        }
-
-        if (resp.status === 401 || resp.status === 403) {
-          setStreamError({
-            isDrive: true,
-            url: rawVideoUrl || videoUrl,
-            fileId: driveFileId
-          });
-          return;
-        }
-
-        setResolvedDriveUrl(roomFallbackUrl);
-      } catch {
-        if (!cancelled) {
-          setResolvedDriveUrl(roomFallbackUrl);
-        }
-      }
-    }
-
-    setResolvedDriveUrl(null);
-    resolveSignedDriveUrl();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isDrive, driveFileId, roomId, baseUrl, rawVideoUrl, videoUrl, tokenRetryNonce]);
-
-  if (isDrive && driveFileId) {
-    initialUrl = resolvedDriveUrl;
-  }
-
-  const fallbackProxyUrlRef = useRef(fallbackProxyUrl);
-  fallbackProxyUrlRef.current = fallbackProxyUrl;
-
-  const driveFileIdRef = useRef(driveFileId);
-  driveFileIdRef.current = driveFileId;
-
-  const hasFallenBackRef = useRef(false);
   useEffect(() => {
-    hasFallenBackRef.current = false;
-    setHasFallenBack(false);
     setStreamError(null);
     setCurrentTime(0);
     setIsPlaying(false);
@@ -275,8 +227,6 @@ export const ReviewPlayer = ({
     setActiveCommentDrawing(null);
     setActiveCommentId(null);
   }, [videoUrl]);
-
-  const activeStreamUrl = (hasFallenBack && fallbackProxyUrl) ? fallbackProxyUrl : initialUrl;
 
   const videoOptions = {
     autoplay: false,
@@ -286,10 +236,12 @@ export const ReviewPlayer = ({
     preload: 'auto',
     errorDisplay: false,
     techOrder: isYouTube ? ['youtube'] : ['html5'],
-    sources: [{
-      src: activeStreamUrl,
-      type: isYouTube ? 'video/youtube' : 'video/mp4'
-    }],
+    sources: activeStreamUrl
+      ? [{
+          src: activeStreamUrl,
+          type: isYouTube ? 'video/youtube' : 'video/mp4'
+        }]
+      : [],
     youtube: {
       ytControls: 0,
       modestbranding: 1,
@@ -336,13 +288,11 @@ export const ReviewPlayer = ({
       setIsPlaying(false);
     });
 
-    // Smart Fallback: If direct Google Drive streaming fails (e.g. virus scan gate >100MB, quota exceeded, or CORS),
-    // seamlessly switch to Railway proxy stream without disrupting the user
+    // Smart Fallback: If Worker stream fails, fall back to direct Google Drive stream
     player.on('error', () => {
       const err = player.error();
       console.warn('Player error encountered on stream:', err);
 
-      const targetFallbackUrl = fallbackProxyUrlRef.current;
       const targetFileId = driveFileIdRef.current;
 
       // Suppress Video.js default black error screen
@@ -351,10 +301,9 @@ export const ReviewPlayer = ({
       }
       player.error(null);
 
-      if (targetFallbackUrl && !hasFallenBackRef.current) {
+      const targetFallbackUrl = triggerFallback();
+      if (targetFallbackUrl) {
         console.log('Switching to secondary fallback stream...');
-        hasFallenBackRef.current = true;
-        setHasFallenBack(true);
         if (targetFileId) {
           failedDirectFileIds.add(targetFileId);
         }
@@ -432,6 +381,7 @@ export const ReviewPlayer = ({
 
   // Drawing Mode Controls
   const handleToggleDraw = useCallback(() => {
+    if (activeCompareMode) return;
     if (isDrawingMode) {
       setIsDrawingMode(false);
     } else {
@@ -442,16 +392,17 @@ export const ReviewPlayer = ({
       setActiveCommentDrawing(null);
       setActiveCommentId(null);
     }
-  }, [isDrawingMode]);
+  }, [isDrawingMode, activeCompareMode]);
 
   const handleOpenDrawing = useCallback(() => {
+    if (activeCompareMode) return;
     if (playerRef.current) {
       playerRef.current.pause();
     }
     setIsDrawingMode(true);
     setActiveCommentDrawing(null);
     setActiveCommentId(null);
-  }, []);
+  }, [activeCompareMode]);
 
   const handleDoneDrawing = useCallback(() => {
     const currentStrokes = canvasRef.current?.getStrokes() || [];
@@ -745,123 +696,137 @@ export const ReviewPlayer = ({
             <div className={`w-full h-full flex flex-col justify-between bg-black overflow-hidden`}>
               {/* Video Container + Drawing Canvas Overlay - Touching left and right */}
               <div className={`w-full relative flex-1 min-h-0 bg-black overflow-hidden flex items-center justify-center pointer-events-auto`}>
-                <VideoPlayer
-                  key={initialUrl}
-                  ref={playerRef}
-                  options={videoOptions}
-                  onReady={handlePlayerReady}
-                  onTimeUpdate={handleTimeUpdate}
-                />
+                {activeCompareMode ? (
+                  <ComparisonStage
+                    ref={playerRef}
+                    versions={versions}
+                    leftVersionNum={compareLeftVer}
+                    rightVersionNum={compareRightVer}
+                    onChangeLeftVersion={setCompareLeftVer}
+                    onChangeRightVersion={setCompareRightVer}
+                    roomId={roomId}
+                    comments={comments}
+                    showAnnotations={showAnnotations}
+                    onTimeUpdate={handleTimeUpdate}
+                    onDurationChange={(dur) => setDuration(dur)}
+                  />
+                ) : (
+                  <>
+                    <VideoPlayer
+                      key={initialUrl}
+                      ref={playerRef}
+                      options={videoOptions}
+                      onReady={handlePlayerReady}
+                      onTimeUpdate={handleTimeUpdate}
+                    />
 
-                {/* Google Drive / Streaming Error Recovery Overlay */}
-                {streamError && (
-                  <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/95 backdrop-blur-md p-6 text-center animate-in fade-in duration-300">
-                    <div className="w-14 h-14 rounded-full bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-3 text-purple-400">
-                      <AlertTriangle className="w-7 h-7" />
-                    </div>
-                    <h3 className="text-lg font-bold text-white mb-2">Google Drive Stream Unavailable</h3>
-                    <p className="text-xs sm:text-sm text-zinc-300 max-w-md mb-6 leading-relaxed">
-                      Google Drive restricted automated streaming for this video. This happens when large files (&gt;100MB) hit Google's temporary download quota or virus scan gate.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-3">
-                      <a
-                        href={streamError.url || `https://drive.google.com/file/d/${streamError.fileId}/view`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold text-xs sm:text-sm rounded-none shadow-sm transition-all"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                        Open in Google Drive
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStreamError(null);
-                          hasFallenBackRef.current = false;
-                          setHasFallenBack(false);
-                          if (isDrive && driveFileId) {
-                            setTokenRetryNonce((n) => n + 1);
-                          }
-                          const raw = playerRef.current?.getRawPlayer?.();
-                          if (raw && initialUrl) {
-                            raw.error(null);
-                            raw.src({ src: initialUrl, type: 'video/mp4' });
-                            raw.load();
-                            raw.play().catch(() => {});
-                          }
-                        }}
-                        className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-xs sm:text-sm rounded-none border border-white/10 transition-all"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        Retry Playback
-                      </button>
-                    </div>
-                    <p className="text-[11px] text-zinc-500 mt-5 max-w-sm">
-                      Tip: For seamless playback with zero quota limits, consider adding a version using an unlisted YouTube link.
-                    </p>
-                  </div>
-                )}
-
-                {/* Interactive Drawing Canvas Layer */}
-                <AnnotationCanvas
-                ref={canvasRef}
-                isDrawingMode={isDrawingMode}
-                activeTool={activeTool}
-                currentColor={currentColor}
-                currentWidth={currentWidth}
-                onStrokesChange={handleStrokesChange}
-                initialStrokes={attachedDrawingStrokes}
-                readOnlyStrokes={activeCommentDrawing}
-                showAnnotations={showAnnotations}
-              />
-
-              {/* Floating Glassmorphic Drawing Toolbar */}
-              {isDrawingMode && (
-                <DrawingToolbar
-                  activeTool={activeTool}
-                  setActiveTool={setActiveTool}
-                  currentColor={currentColor}
-                  setCurrentColor={setCurrentColor}
-                  currentWidth={currentWidth}
-                  setCurrentWidth={setCurrentWidth}
-                  canUndo={strokeHistoryState.canUndo}
-                  canRedo={strokeHistoryState.canRedo}
-                  onUndo={() => canvasRef.current?.undo()}
-                  onRedo={() => canvasRef.current?.redo()}
-                  onClear={handleClearDrawing}
-                  onDone={handleDoneDrawing}
-                  onClose={handleCloseDrawing}
-                  strokeCount={strokeHistoryState.count}
-                />
-              )}
-
-              {/* Read-Only Annotation Indicator Pill */}
-              {!isDrawingMode && activeCommentDrawing && showAnnotations && (
-                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3 py-1.5 bg-black/80 backdrop-blur-xl border border-white/20 rounded-full shadow-2xl animate-in fade-in duration-200">
-                  <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                    <Pencil className="w-3 h-3 text-white" />
-                    <span>Annotation by {activeCommentObj?.author_name || activeCommentObj?.author || 'User'}</span>
-                    {isRangeComment && (
-                      <span className="text-[10px] font-mono text-white bg-white/10 px-1.5 py-0.2 rounded border border-white/20">
-                        {formatTime(activeCommentObj.timestamp)} - {formatTime(activeRange.endTime)}
-                      </span>
+                    {/* Google Drive / Streaming Error Recovery Overlay */}
+                    {streamError && (
+                      <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/95 backdrop-blur-md p-6 text-center animate-in fade-in duration-300">
+                        <div className="w-14 h-14 rounded-full bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-3 text-purple-400">
+                          <AlertTriangle className="w-7 h-7" />
+                        </div>
+                        <h3 className="text-lg font-bold text-white mb-2">Google Drive Stream Unavailable</h3>
+                        <p className="text-xs sm:text-sm text-zinc-300 max-w-md mb-6 leading-relaxed">
+                          Google Drive restricted automated streaming for this video. This happens when large files (&gt;100MB) hit Google's temporary download quota or virus scan gate.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                          <a
+                            href={streamError.url || `https://drive.google.com/file/d/${streamError.fileId}/view`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold text-xs sm:text-sm rounded-none shadow-sm transition-all"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                            Open in Google Drive
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStreamError(null);
+                              retryStream();
+                              const raw = playerRef.current?.getRawPlayer?.();
+                              if (raw && initialUrl) {
+                                raw.error(null);
+                                raw.src({ src: initialUrl, type: 'video/mp4' });
+                                raw.load();
+                                raw.play().catch(() => {});
+                              }
+                            }}
+                            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-xs sm:text-sm rounded-none border border-white/10 transition-all"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                            Retry Playback
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 mt-5 max-w-sm">
+                          Tip: For seamless playback with zero quota limits, consider adding a version using an unlisted YouTube link.
+                        </p>
+                      </div>
                     )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveCommentDrawing(null);
-                      setActiveCommentId(null);
-                    }}
-                    className="text-zinc-400 hover:text-white ml-1 p-0.5 rounded-full hover:bg-white/10"
-                    title="Dismiss annotation overlay"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
+
+                    {/* Interactive Drawing Canvas Layer */}
+                    <AnnotationCanvas
+                      ref={canvasRef}
+                      isDrawingMode={isDrawingMode}
+                      activeTool={activeTool}
+                      currentColor={currentColor}
+                      currentWidth={currentWidth}
+                      onStrokesChange={handleStrokesChange}
+                      initialStrokes={attachedDrawingStrokes}
+                      readOnlyStrokes={activeCommentDrawing}
+                      showAnnotations={showAnnotations}
+                    />
+
+                    {/* Floating Glassmorphic Drawing Toolbar */}
+                    {isDrawingMode && (
+                      <DrawingToolbar
+                        activeTool={activeTool}
+                        setActiveTool={setActiveTool}
+                        currentColor={currentColor}
+                        setCurrentColor={setCurrentColor}
+                        currentWidth={currentWidth}
+                        setCurrentWidth={setCurrentWidth}
+                        canUndo={strokeHistoryState.canUndo}
+                        canRedo={strokeHistoryState.canRedo}
+                        onUndo={() => canvasRef.current?.undo()}
+                        onRedo={() => canvasRef.current?.redo()}
+                        onClear={handleClearDrawing}
+                        onDone={handleDoneDrawing}
+                        onClose={handleCloseDrawing}
+                        strokeCount={strokeHistoryState.count}
+                      />
+                    )}
+
+                    {/* Read-Only Annotation Indicator Pill */}
+                    {!isDrawingMode && activeCommentDrawing && showAnnotations && (
+                      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3 py-1.5 bg-black/80 backdrop-blur-xl border border-white/20 rounded-full shadow-2xl animate-in fade-in duration-200">
+                        <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                        <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                          <Pencil className="w-3 h-3 text-white" />
+                          <span>Annotation by {activeCommentObj?.author_name || activeCommentObj?.author || 'User'}</span>
+                          {isRangeComment && (
+                            <span className="text-[10px] font-mono text-white bg-white/10 px-1.5 py-0.2 rounded border border-white/20">
+                              {formatTime(activeCommentObj.timestamp)} - {formatTime(activeRange.endTime)}
+                            </span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCommentDrawing(null);
+                            setActiveCommentId(null);
+                          }}
+                          className="text-zinc-400 hover:text-white ml-1 p-0.5 rounded-full hover:bg-white/10"
+                          title="Dismiss annotation overlay"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
 
             {/* Player Controls Bar - Positioned Down Below the Video, Perfectly touching left and comment bar */}
             <div className={`w-full z-50 flex justify-center flex-shrink-0 ${isFullscreen
@@ -870,13 +835,14 @@ export const ReviewPlayer = ({
             }`}>
               <PlayerControls
                 playerRef={playerRef}
+                playerKey={`${activeCompareMode ? 'compare' : 'single'}_${initialUrl || ''}`}
                 comments={comments}
                 onMarkerClick={handleCommentClick}
                 isMouseInside={isControlsActive}
                 onToggleFullscreen={handleToggleFullscreen}
                 isFullscreen={isFullscreen}
                 onToggleExpand={() => setIsExpanded(!isExpanded)}
-                onToggleDraw={handleToggleDraw}
+                onToggleDraw={activeCompareMode ? null : handleToggleDraw}
                 isDrawingMode={isDrawingMode}
                 showAnnotations={showAnnotations}
                 onToggleAnnotations={() => setShowAnnotations(!showAnnotations)}

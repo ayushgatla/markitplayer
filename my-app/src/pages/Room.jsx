@@ -25,6 +25,7 @@ export default function Room() {
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [newVersionTitle, setNewVersionTitle] = useState('');
   const [isUpdatingUrl, setIsUpdatingUrl] = useState(false);
+  const [isCompareMode, setIsCompareMode] = useState(false);
 
   useEffect(() => {
     async function fetchRoom() {
@@ -268,6 +269,8 @@ export default function Room() {
         videoUrl={roomData?.video_url}
         onSwitchVersion={handleSwitchVersion}
         onDeleteVersion={handleDeleteVersion}
+        isCompareMode={isCompareMode}
+        onToggleCompareMode={() => setIsCompareMode((v) => !v)}
       />
       <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[#09090b]">
         {activeVideoUrl ? (
@@ -280,6 +283,8 @@ export default function Room() {
             onSwitchVersion={handleSwitchVersion}
             onOpenAddVersion={handleUpdateLink}
             onDeleteVersion={handleDeleteVersion}
+            isCompareMode={isCompareMode}
+            onToggleCompareMode={() => setIsCompareMode((v) => !v)}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center p-6 bg-[#09090b]">
